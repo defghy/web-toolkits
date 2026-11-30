@@ -1,19 +1,4 @@
 <script setup lang="ts">
-import {
-  IonBackButton,
-  IonButtons,
-  IonContent,
-  IonHeader,
-  IonItem,
-  IonLabel,
-  IonList,
-  IonListHeader,
-  IonNote,
-  IonPage,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/vue'
-
 const githubUsername = localStorage.getItem('wtool-health.githubUsername')?.trim()
 </script>
 

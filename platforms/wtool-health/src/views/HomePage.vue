@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar } from '@ionic/vue'
 import { settingsOutline } from 'ionicons/icons'
 </script>
 

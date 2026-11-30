@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IonApp, IonRouterOutlet, isPlatform } from '@ionic/vue'
+import { isPlatform } from '@ionic/vue'
 
 const showDesktopFrame = isPlatform('desktop') && !isPlatform('hybrid')
 </script>
