@@ -1,5 +1,4 @@
-import { onIonViewWillEnter, onIonViewWillLeave } from '@ionic/vue'
-import { onUnmounted, readonly, shallowRef } from 'vue'
+import { readonly, shallowRef } from 'vue'
 import { localStorage } from '@/utils'
 
 const bindingKey = 'githubBinding'
@@ -69,7 +68,5 @@ export function useGithubBind() {
     }
   }
 
-  onIonViewWillEnter(refresh)
-
-  return { githubAuth: readonly(githubAuth), bindToken }
+  return { githubAuth: readonly(githubAuth), bindToken, refresh }
 }

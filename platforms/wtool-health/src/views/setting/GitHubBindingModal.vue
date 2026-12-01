@@ -2,9 +2,10 @@
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
 import { shallowRef } from 'vue'
+import { useGithubBind } from './useGithubBind'
 
 const open = defineModel<boolean>('open', { required: true })
-const { bindToken } = defineProps<{ bindToken: (token: string) => Promise<void> }>()
+const { bindToken } = useGithubBind()
 
 const title = '绑定 GitHub 账户'
 const patUrl = 'https://github.com/settings/personal-access-tokens/new?name=WTool+Health&contents=write'
