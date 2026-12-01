@@ -1,3 +1,4 @@
+import { resolve } from 'path'
 import vue from '@vitejs/plugin-vue'
 import { IonicResolver } from 'unplugin-vue-components/resolvers'
 import Components from 'unplugin-vue-components/vite'
