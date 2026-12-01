@@ -11,4 +11,12 @@ export default defineConfig({
       dts: 'src/tmp/components.d.ts',
     }),
   ],
+
+  resolve: {
+    extensions: ['.js', '.ts', '.vue', '.json'],
+    alias: {
+      vue: resolve(__dirname, 'node_modules/vue/dist/vue.esm-bundler.js'),
+      '@': resolve(__dirname, 'src'),
+    },
+  },
 })
