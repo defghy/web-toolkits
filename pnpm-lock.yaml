@@ -246,6 +246,9 @@ importers:
       '@ionic/vue-router':
         specifier: ^9
         version: 9.0.14(@stencil/core@4.45.6)(vue-router@5.5.3(@vue/compiler-sfc@3.5.40)(esbuild@0.28.2)(rollup@4.57.1)(vite@7.3.1(@types/node@22.13.9)(less@4.6.4)(tsx@4.23.15))(vue@3.5.40(typescript@6.0.3)))(vue@3.5.40(typescript@6.0.3))
+      '@yuhufe/web-common':
+        specifier: workspace:*
+        version: link:../../tools/wtool-common
       ionicons:
         specifier: ^8
         version: 8.1.1
