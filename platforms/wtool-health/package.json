@@ -14,10 +14,12 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
+    "@capacitor/browser": "^8",
     "@capacitor/core": "^8.0.0",
     "@ionic/vue": "^9",
     "@ionic/vue-router": "^9",
     "ionicons": "^8",
+    "isomorphic-git": "1.44.19",
     "vue": "^3.5.40",
     "vue-router": "^5"
   },
