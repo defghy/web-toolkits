@@ -4,6 +4,14 @@ import { Capacitor } from '@capacitor/core'
 import { onScopeDispose, shallowRef } from 'vue'
 import { useGithubBind } from './useGithubBind'
 
+defineOptions({
+  kxDialogConfig: {
+    title: '绑定 GitHub 账户',
+    showClose: false,
+    showFooter: false,
+  },
+})
+
 const emit = defineEmits<{
   close: []
   update: [options: { maskClosable: boolean }]

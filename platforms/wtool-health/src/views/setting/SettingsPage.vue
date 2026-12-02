@@ -17,12 +17,7 @@ onMounted(refresh)
 function openBinding() {
   if (githubAuth.value) return
 
-  return modal({
-    content: GitHubBindingModal,
-    title: '绑定 GitHub 账户',
-    showClose: false,
-    showFooter: false,
-  })
+  return modal({ content: GitHubBindingModal })
 }
 </script>
 
