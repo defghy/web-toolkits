@@ -1,9 +1,8 @@
 import {
-  createVNode,
+  createApp,
   defineComponent,
   getCurrentInstance,
   h,
-  render,
   shallowRef,
   type AllowedComponentProps,
   type App,
@@ -20,7 +19,11 @@ import ModalDialog from './ModalDialog.vue'
 type Dialog = InstanceType<typeof ModalDialog>
 type DialogOptions = Omit<
   Dialog['$props'],
-  keyof (VNodeProps & AllowedComponentProps & ComponentCustomProps) | 'onDismissed' | 'compName' | 'innerProps'
+  | keyof (VNodeProps & AllowedComponentProps & ComponentCustomProps)
+  | 'onDismissed'
+  | 'compName'
+  | 'innerProps'
+  | 'destroy'
 >
 type ContentComponent = Exclude<Component, FunctionalComponent>
 type ModalContent = ContentComponent & { kxDialogConfig?: DialogOptions }
@@ -85,43 +88,56 @@ async function openDialog<T extends ContentSource>(
   const onClose = options.onClose ?? dialogOptions.onClose
   const container = document.createElement('div')
   const instance = shallowRef<ModalInstance | null>(null)
-
-  function dispose() {
-    try {
-      render(null, container)
-    } finally {
-      container.remove()
-    }
-  }
+  let mounted = false
 
   const DialogHost = defineComponent({
+    name: 'DialogHost',
     setup: () => () =>
-      h(ModalDialog, {
-        ...dialogOptions,
-        ref: instance,
-        compName: component,
-        innerProps: props as Record<string, unknown> | undefined,
-        onClose() {
-          release()
-          return onClose?.()
-        },
-        onDismissed() {
-          // Let Ionic return its overlay to the original container before unmounting Vue.
-          setTimeout(dispose)
-        },
-      }),
+      // Keep a Vue-rendered root for Devtools when Ionic moves the overlay into ion-app.
+      h('div', [
+        h(ModalDialog, {
+          ...dialogOptions,
+          ref: instance,
+          compName: component,
+          innerProps: props as Record<string, unknown> | undefined,
+          onClose() {
+            release()
+            return onClose?.()
+          },
+          destroy,
+        }),
+      ]),
+  })
+  const dialogApp = createApp(DialogHost)
+  const { config: appConfig, mixins, components, directives, provides } = appContext
+  Object.assign(dialogApp._context, {
+    config: appConfig,
+    mixins,
+    components,
+    directives,
+    provides: Object.create(provides),
   })
 
   try {
     document.body.appendChild(container)
-    const vnode = createVNode(DialogHost)
-    vnode.appContext = appContext
-    render(vnode, container)
+    dialogApp.mount(container)
+    mounted = true
     if (!instance.value) throw new Error('Unable to mount ModalDialog.')
     return instance.value
   } catch (error) {
-    dispose()
+    destroy()
     throw error
+  }
+
+  function destroy() {
+    try {
+      if (mounted) {
+        mounted = false
+        dialogApp.unmount()
+      }
+    } finally {
+      container.remove()
+    }
   }
 }
 

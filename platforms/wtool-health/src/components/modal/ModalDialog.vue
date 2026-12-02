@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { IonButton, IonIcon, IonModal, IonSpinner } from '@ionic/vue'
 import { closeOutline } from 'ionicons/icons'
-import { computed, onMounted, shallowRef, useTemplateRef, watch, type Component } from 'vue'
+import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch, type Component } from 'vue'
 import { useRoute } from 'vue-router'
 
 interface DialogOptions {
@@ -29,6 +29,7 @@ interface Props extends DialogOptions {
   innerProps?: Record<string, unknown>
   closeOnRouterChange?: boolean
   onCancel?: () => void
+  destroy?: () => void
 }
 
 interface CloseOptions {
@@ -74,7 +75,10 @@ const modalStyle = computed(() => {
   }
 })
 
+let destroyTimer: ReturnType<typeof setTimeout> | undefined
+
 onMounted(() => element.value?.present())
+onUnmounted(() => clearTimeout(destroyTimer))
 
 watch(
   () => route?.fullPath,
@@ -132,6 +136,7 @@ function handleWillDismiss(event: Event) {
 
 function handleDidDismiss(event: CustomEvent<{ role?: string }>) {
   if (event.target !== event.currentTarget) return
+  if (props.destroy) destroyTimer = setTimeout(props.destroy, 300)
   emit('dismissed')
   if (event.detail.role !== 'immediate') emit('closed')
 }
