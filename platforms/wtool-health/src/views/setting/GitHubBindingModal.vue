@@ -22,11 +22,6 @@ const patUrl = 'https://github.com/settings/personal-access-tokens/new?name=WToo
 const pat = shallowRef('')
 const error = shallowRef('')
 const isBinding = shallowRef(false)
-let disposed = false
-
-onScopeDispose(() => {
-  disposed = true
-})
 
 function setBinding(binding: boolean) {
   isBinding.value = binding
@@ -40,7 +35,7 @@ async function openPatPage(event: MouseEvent) {
   try {
     await Browser.open({ url: patUrl })
   } catch {
-    if (!disposed) error.value = '无法打开 GitHub，请在浏览器中进入 GitHub 设置创建令牌。'
+    error.value = '无法打开 GitHub，请在浏览器中进入 GitHub 设置创建令牌。'
   }
 }
 
@@ -53,8 +48,6 @@ async function bind() {
   try {
     await bindToken(token)
   } catch (cause) {
-    if (disposed) return
-
     error.value =
       cause instanceof TypeError
         ? '无法连接 GitHub，请检查网络后重试。'
@@ -65,7 +58,7 @@ async function bind() {
     return
   }
 
-  if (!disposed) emit('close')
+  emit('close')
 }
 </script>
 
