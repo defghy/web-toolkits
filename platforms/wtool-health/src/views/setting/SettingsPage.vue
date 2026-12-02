@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onIonViewWillLeave } from '@ionic/vue'
-import { computed, onMounted, shallowRef } from 'vue'
+import { computed, onMounted } from 'vue'
+import { useModal } from '@/components/modal'
 import GitHubBindingModal from './GitHubBindingModal.vue'
 import { useGithubBind } from './useGithubBind'
 
 const { githubAuth, refresh } = useGithubBind()
-const bindingOpen = shallowRef(false)
+const { modal } = useModal()
 const accountLabel = computed(() => {
   const account = githubAuth.value
   if (!account) return '未绑定'
@@ -14,12 +14,15 @@ const accountLabel = computed(() => {
 
 onMounted(refresh)
 
-onIonViewWillLeave(() => {
-  bindingOpen.value = false
-})
-
 function openBinding() {
-  if (!githubAuth.value) bindingOpen.value = true
+  if (githubAuth.value) return
+
+  return modal({
+    content: GitHubBindingModal,
+    title: '绑定 GitHub 账户',
+    showClose: false,
+    showFooter: false,
+  })
 }
 </script>
 
@@ -45,7 +48,6 @@ function openBinding() {
         </IonItem>
       </IonList>
     </IonContent>
-    <GitHubBindingModal v-model:open="bindingOpen" />
   </IonPage>
 </template>
 
