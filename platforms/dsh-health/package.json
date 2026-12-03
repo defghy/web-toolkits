@@ -4,6 +4,10 @@
   "private": true,
   "description": "A DeepSeek Harness health plugin with a test alert button.",
   "type": "module",
+  "scripts": {
+    "build": "node scripts/build-client.mjs",
+    "watch": "node scripts/watch-windows.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -21,5 +25,8 @@
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

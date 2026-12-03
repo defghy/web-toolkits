@@ -229,7 +229,11 @@ importers:
         specifier: ^3.5.40
         version: 3.5.40(typescript@6.0.3)
 
-  platforms/dsh-health: {}
+  platforms/dsh-health:
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   platforms/wtool-health:
     dependencies:
