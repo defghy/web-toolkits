@@ -10,6 +10,7 @@ function request(path: string, token: string) {
   })
 }
 
+/** 获取 GitHub 账号信息。 */
 export async function fetchBinding(token = githubAuth.value!.token!): Promise<GitHubBinding | null> {
   const response = await request('/user', token)
   if (response.status === 401) return null
@@ -21,6 +22,7 @@ export async function fetchBinding(token = githubAuth.value!.token!): Promise<Gi
   return { token, login, name: name ?? null }
 }
 
+/** 获取当前账号的 GitHub 仓库列表。 */
 export async function fetchRepositories(): Promise<string[]> {
   const token = githubAuth.value!.token!
   const repositories: string[] = []
