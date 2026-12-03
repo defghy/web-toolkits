@@ -1,13 +1,12 @@
 import { githubAuth, type GitHubBinding } from './githubAuth'
 
-function request(path: string, token: string, signal?: AbortSignal) {
+function request(path: string, token: string) {
   return fetch(`https://api.github.com${path}`, {
     cache: 'no-store',
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${token}`,
     },
-    signal,
   })
 }
 
@@ -22,15 +21,11 @@ export async function fetchBinding(token = githubAuth.value!.token!): Promise<Gi
   return { token, login, name: name ?? null }
 }
 
-export async function fetchRepositories(signal: AbortSignal): Promise<string[]> {
+export async function fetchRepositories(): Promise<string[]> {
   const token = githubAuth.value!.token!
   const repositories: string[] = []
   for (let page = 1; ; page++) {
-    const response = await request(
-      `/user/repos?affiliation=owner&sort=full_name&per_page=100&page=${page}`,
-      token,
-      signal
-    )
+    const response = await request(`/user/repos?affiliation=owner&sort=full_name&per_page=100&page=${page}`, token)
     if (response.status === 401) throw new Error('GitHub 令牌无效或已过期。')
     if (!response.ok) throw new Error(`无法获取 GitHub 项目（HTTP ${response.status}）。`)
 

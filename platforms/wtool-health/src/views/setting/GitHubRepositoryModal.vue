@@ -18,10 +18,11 @@ const isLoading = shallowRef(false)
 const loadError = shallowRef('')
 const saveError = shallowRef('')
 const canSave = computed(() => repositories.value.includes(selected.value))
-const request = new AbortController()
-const { signal } = request
+let isDisposed = false
 
-onScopeDispose(() => request.abort())
+onScopeDispose(() => {
+  isDisposed = true
+})
 onMounted(load)
 
 async function load() {
@@ -30,12 +31,12 @@ async function load() {
   isLoading.value = true
   loadError.value = ''
   try {
-    const items = await listRepositories(signal)
-    if (signal.aborted) return
+    const items = await listRepositories()
+    if (isDisposed) return
     repositories.value = items
     selected.value = items.find(item => item.toLowerCase() === repository.value?.toLowerCase()) ?? ''
   } catch (error) {
-    if (signal.aborted) return
+    if (isDisposed) return
     loadError.value =
       error instanceof TypeError
         ? '无法连接 GitHub，请检查网络后重试。'
@@ -43,7 +44,7 @@ async function load() {
         ? error.message
         : '无法获取 GitHub 项目。'
   } finally {
-    isLoading.value = false
+    if (!isDisposed) isLoading.value = false
   }
 }
 

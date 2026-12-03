@@ -23,11 +23,11 @@ function isOwnedRepository(fullName: string, login: string) {
   return fullNamePattern.test(fullName) && fullName.split('/')[0].toLowerCase() === login.toLowerCase()
 }
 
-async function listRepositories(signal: AbortSignal) {
+async function listRepositories() {
   const { login, token } = githubAuth.value ?? {}
   if (!login || !token) throw new Error('请先绑定 GitHub 账户。')
 
-  const repositories = await fetchRepositories(signal)
+  const repositories = await fetchRepositories()
   if (githubAuth.value?.login !== login || githubAuth.value?.token !== token) {
     throw new Error('GitHub 账户已更改，请重新加载项目。')
   }
