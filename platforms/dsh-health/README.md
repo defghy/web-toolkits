@@ -15,11 +15,11 @@
 
 通过 `\\wsl.localhost\…` 安装时，Windows pnpm 生成的目录联接可能无法读取插件的 `package.json`。把插件目录复制到 Windows 盘，再从带盘符的路径重新安装。DSH 会链接到这个目录，后续开发时把新的文件同步到该目录即可。
 
-## WSL 开发时自动同步
+## 开发时自动构建
 
-先用 `pnpm install` 安装构建依赖，再在本目录运行 `npm run watch`。脚本先编译 JSX，再通过 WSL 的 `rsync` 同步到 Windows「文档」下的 `dsh-plugins/dsh-health`，包括新增、修改和删除。脚本启动时会同步一次，之后每 300 毫秒最多启动一轮同步。开发依赖所在的 `node_modules` 留在 WSL。
+先用 `pnpm install` 安装构建依赖，再在本目录运行 `npm run dev`。脚本启动时构建一次，随后递归监听 `src/`。连续变更按 300 毫秒节流，构建期间的改动会排到下一轮。按 `Ctrl+C` 停止监听。
 
-如果安装时用了其他目录，可以运行 `npm run watch -- /mnt/d/dev/dsh-health`。目标目录应当是已复制的 Health 插件，`package.json` 的包名必须匹配。Windows 副本会跟随 WSL 源码，改动请保存在 WSL 目录。按 `Ctrl+C` 停止同步。
+如果 Windows 插件目录通过符号链接指向 WSL 项目，DSH 可以直接读取构建生成的 `client.js`。构建完成后重启 DSH Host，即可查看最新效果。
 
 ## 文件说明
 
@@ -30,7 +30,5 @@
 - `src/HealthPanel.jsx` 定义面板和测试按钮，点击后调用 `window.alert()`。
 - `client.js` 是 `npm run build` 生成的浏览器入口，由 DSH 直接加载。
 - `locale/` 和 `icon.svg` 提供插件管理页的本地化信息及图标。
-
-开发时修改 `src/`。同步完成后，重启 DSH Host 并重新打开界面，以便重新加载本地插件代码。
 
 参考 [DSH bundle 文档](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/preset/agent-preset/skills/dsh-doc/references/host-plugin.md)和 [DSH UI 插件文档](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/preset/agent-preset/skills/dsh-doc/references/ui-plugin.md)。

@@ -66,35 +66,54 @@ function HealthPanel({ t }) {
 var panelId = "dsh-health";
 var locale = "health";
 function HealthIcon({ size = 16 }) {
-  return (0, import_react2.createElement)("svg", {
-    viewBox: "0 0 24 24",
-    width: size,
-    height: size,
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.75,
-    strokeLinejoin: "round",
-    "aria-hidden": true
-  }, (0, import_react2.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" }));
+  return (0, import_react2.createElement)(
+    "svg",
+    {
+      viewBox: "0 0 24 24",
+      width: size,
+      height: size,
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.75,
+      strokeLinejoin: "round",
+      "aria-hidden": true
+    },
+    (0, import_react2.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" })
+  );
 }
 var inject = ["slots", "locale"];
 function apply(ctx) {
-  ctx.effect(() => ctx.locale.register(locale, {
-    zh: { panel: "Health", button: "\u6D4B\u8BD5\u5F39\u7A97", message: "DSH \u63D2\u4EF6\u8FD0\u884C\u6210\u529F\uFF01" },
-    en: { panel: "Health", button: "Test alert", message: "The DSH plugin is working!" }
-  }), "health: dictionaries");
+  ctx.effect(
+    () => ctx.locale.register(locale, {
+      zh: { panel: "Health", button: "\u6D4B\u8BD5\u5F39\u7A97", message: "DSH \u63D2\u4EF6\u8FD0\u884C\u6210\u529F\uFF01" },
+      en: { panel: "Health", button: "Test alert", message: "The DSH plugin is working!" }
+    }),
+    "health: dictionaries"
+  );
   const t = ctx.locale.bind(locale);
-  ctx.slots.inject("main", () => ctx.slots.register({
-    name: "main",
-    key: panelId,
-    locale
-  }, HealthPanel));
-  ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
-    name: "sidebar.panellist",
-    id: panelId,
-    label: () => t("panel"),
-    locale
-  }, HealthIcon));
+  ctx.slots.inject(
+    "main",
+    () => ctx.slots.register(
+      {
+        name: "main",
+        key: panelId,
+        locale
+      },
+      HealthPanel
+    )
+  );
+  ctx.slots.inject(
+    "sidebar.panellist",
+    () => ctx.slots.register(
+      {
+        name: "sidebar.panellist",
+        id: panelId,
+        label: () => t("panel"),
+        locale
+      },
+      HealthIcon
+    )
+  );
 }
     return module.exports;
   },

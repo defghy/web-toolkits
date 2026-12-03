@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "watch": "node scripts/watch-windows.mjs"
+    "dev": "node scripts/dev.mjs"
   },
   "exports": {
     ".": "./index.js",
