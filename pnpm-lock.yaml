@@ -229,6 +229,8 @@ importers:
         specifier: ^3.5.40
         version: 3.5.40(typescript@6.0.3)
 
+  platforms/dsh-health: {}
+
   platforms/wtool-health:
     dependencies:
       '@capacitor/android':

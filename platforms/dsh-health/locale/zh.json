@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Health",
+    "description": "在 DSH 侧边栏添加 Health 面板。点击面板里的测试按钮会打开原生提示框。"
+  }
+}

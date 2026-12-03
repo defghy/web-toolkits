@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-health
+      name: '@local/dsh-health'
