@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Browser } from '@capacitor/browser'
 import { Capacitor } from '@capacitor/core'
-import { onScopeDispose, shallowRef } from 'vue'
-import { useGithubBind } from './useGithubBind'
+import { shallowRef } from 'vue'
+import { useGithubBind } from '@/use/github/useGithubBind'
 
 defineOptions({
   kxDialogConfig: {

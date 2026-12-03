@@ -15,9 +15,11 @@ export default defineConfig({
 
   resolve: {
     extensions: ['.js', '.ts', '.vue', '.json'],
-    alias: {
-      vue: resolve(__dirname, 'node_modules/vue/dist/vue.esm-bundler.js'),
-      '@': resolve(__dirname, 'src'),
-    },
+    alias: [
+      { find: 'vue', replacement: resolve(__dirname, 'node_modules/vue/dist/vue.esm-bundler.js') },
+      { find: '@', replacement: resolve(__dirname, 'src') },
+      // The bundled browser build includes the Buffer implementation Git needs in a WebView.
+      { find: /^isomorphic-git$/, replacement: resolve(__dirname, 'node_modules/isomorphic-git/index.umd.min.js') },
+    ],
   },
 })
