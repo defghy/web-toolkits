@@ -1,5 +1,5 @@
 import type { CredentialKey, CredentialRecord } from '@deepseek-ai/dsh-credentials'
-import type { AuthorizationError, AuthorizationResult } from './github-authorization'
+import type { AuthorizationError, AuthorizationResult, GitHubUser } from './github-authorization'
 import { getCtx } from './global'
 
 interface GitHubSettings {
@@ -30,7 +30,7 @@ function readSettings(record: CredentialRecord | undefined): GitHubSettings {
   }
 }
 
-export async function verifyPat(pat: string): Promise<{ ok: true; login: string } | GitHubFailure> {
+export async function verifyPat(pat: string): Promise<{ ok: true; login: string; user: GitHubUser } | GitHubFailure> {
   if (!patPattern.test(pat)) return failure('invalidPat')
 
   try {
@@ -51,8 +51,19 @@ export async function verifyPat(pat: string): Promise<{ ok: true; login: string 
       return failure('githubUnavailable')
     }
 
-    const { login }: { login?: unknown } = await response.json()
-    return typeof login === 'string' && login ? { ok: true, login } : failure('githubUnavailable')
+    const { login, id, name, avatar_url: avatarUrl }: Record<string, unknown> = await response.json()
+    if (typeof login !== 'string' || !login) return failure('githubUnavailable')
+
+    return {
+      ok: true,
+      login,
+      user: {
+        login,
+        id: typeof id === 'number' ? id : null,
+        name: typeof name === 'string' ? name : null,
+        avatarUrl: typeof avatarUrl === 'string' ? avatarUrl : null,
+      },
+    }
   } catch {
     return failure('githubUnavailable')
   }
@@ -61,7 +72,8 @@ export async function verifyPat(pat: string): Promise<{ ok: true; login: string 
 export async function initialize(): Promise<AuthorizationResult> {
   const previousSettings = githubSettings
   try {
-    const settings = readSettings(await getCtx().credentials.readRecord(credentialKey))
+    const record = await getCtx().credentials.readRecord(credentialKey)
+    const settings = readSettings(record)
     if (githubSettings === previousSettings) githubSettings = settings
   } catch {
     return failure('storageUnavailable')
@@ -72,9 +84,9 @@ export async function initialize(): Promise<AuthorizationResult> {
 
 export async function getCurrentUser(): Promise<AuthorizationResult> {
   const { pat } = githubSettings
-  if (!pat) return { ok: true, login: null }
+  if (!pat) return { ok: true, login: null, user: null }
   const result = await verifyPat(pat)
-  if (result.ok === false && result.error === 'invalidPat') return { ok: true, login: null }
+  if (result.ok === false && result.error === 'invalidPat') return { ok: true, login: null, user: null }
   return result
 }
 

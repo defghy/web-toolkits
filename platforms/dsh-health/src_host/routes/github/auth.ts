@@ -24,7 +24,7 @@ export async function handleAuthorization(request: Request) {
 
 async function disconnect(): Promise<AuthorizationResult> {
   await update({ pat: null })
-  return { ok: true, login: null }
+  return { ok: true, login: null, user: null }
 }
 
 async function authorize(payload: AuthorizationPayload): Promise<AuthorizationResult> {
