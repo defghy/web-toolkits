@@ -74,7 +74,7 @@ export async function getCurrentUser(): Promise<AuthorizationResult> {
   const { pat } = githubSettings
   if (!pat) return { ok: true, login: null }
   const result = await verifyPat(pat)
-  if (!result.ok && result.error === 'invalidPat') return { ok: true, login: null }
+  if (result.ok === false && result.error === 'invalidPat') return { ok: true, login: null }
   return result
 }
 

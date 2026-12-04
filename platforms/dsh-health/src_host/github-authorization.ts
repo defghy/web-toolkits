@@ -6,7 +6,6 @@ export type AuthorizationError =
   | 'invalidPat'
   | 'githubDenied'
   | 'githubUnavailable'
-  | 'verificationPending'
   | 'storageUnavailable'
 
 export type AuthorizationResult =

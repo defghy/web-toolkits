@@ -1,36 +1,35 @@
 import { initialize, update, verifyPat } from '../../api-github'
 import type { AuthorizationResult } from '../../github-authorization'
+import { parseReqQuery } from '../utils'
 
-let authorizationPending = false
+type AuthorizationPayload = { action: string; pat?: unknown }
+
+const actionHandlers: Record<string, (payload: AuthorizationPayload) => Promise<AuthorizationResult>> = {
+  status: initialize,
+  disconnect,
+  authorize,
+}
 
 export async function handleAuthorization(request: Request) {
-  if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
-    return new Response(null, { status: 415 })
-  }
-  const payload: { action?: unknown; pat?: unknown } | null = await request.json().catch(() => null)
+  const payload = await parseReqQuery<AuthorizationPayload>(request)
   const action = payload?.action
-  if (action === 'status') {
-    return Response.json(await initialize())
-  }
-  if (action !== 'disconnect' && action !== 'authorize') return new Response(null, { status: 400 })
-  if (authorizationPending) {
-    return Response.json({ ok: false, error: 'verificationPending' } satisfies AuthorizationResult)
-  }
 
-  authorizationPending = true
+  const pendingResult = actionHandlers[action](payload)
   try {
-    if (action === 'disconnect') {
-      await update({ pat: null })
-      return Response.json({ ok: true, login: null } satisfies AuthorizationResult)
-    }
-
-    const pat = typeof payload?.pat === 'string' ? payload.pat.trim() : ''
-    const result = await verifyPat(pat)
-    if (result.ok) await update({ pat })
-    return Response.json(result)
+    return Response.json(await pendingResult)
   } catch {
     return Response.json({ ok: false, error: 'storageUnavailable' } satisfies AuthorizationResult)
-  } finally {
-    authorizationPending = false
   }
+}
+
+async function disconnect(): Promise<AuthorizationResult> {
+  await update({ pat: null })
+  return { ok: true, login: null }
+}
+
+async function authorize(payload: AuthorizationPayload): Promise<AuthorizationResult> {
+  const pat = typeof payload.pat === 'string' ? payload.pat.trim() : ''
+  const result = await verifyPat(pat)
+  if (result.ok) await update({ pat })
+  return result
 }
