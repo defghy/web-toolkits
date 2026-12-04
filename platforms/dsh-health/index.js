@@ -4,6 +4,7 @@
 var ctx;
 function initCtx(newCtx) {
   ctx = newCtx;
+  onInitHandlers.forEach((handler) => handler(ctx));
   return () => {
     ctx = void 0;
   };
@@ -11,6 +12,10 @@ function initCtx(newCtx) {
 function getCtx() {
   if (!ctx) throw new Error("DSH Health Host context has not been initialized");
   return ctx;
+}
+var onInitHandlers = [];
+function onInitCtx(callback) {
+  onInitHandlers.push(callback);
 }
 
 // src_host/api-github.ts
@@ -48,8 +53,18 @@ async function verifyPat(pat) {
       if (response.status === 403 || response.status === 429) return failure("githubDenied");
       return failure("githubUnavailable");
     }
-    const { login } = await response.json();
-    return typeof login === "string" && login ? { ok: true, login } : failure("githubUnavailable");
+    const { login, id, name, avatar_url: avatarUrl } = await response.json();
+    if (typeof login !== "string" || !login) return failure("githubUnavailable");
+    return {
+      ok: true,
+      login,
+      user: {
+        login,
+        id: typeof id === "number" ? id : null,
+        name: typeof name === "string" ? name : null,
+        avatarUrl: typeof avatarUrl === "string" ? avatarUrl : null
+      }
+    };
   } catch {
     return failure("githubUnavailable");
   }
@@ -57,7 +72,8 @@ async function verifyPat(pat) {
 async function initialize() {
   const previousSettings = githubSettings;
   try {
-    const settings = readSettings(await getCtx().credentials.readRecord(credentialKey));
+    const record = await getCtx().credentials.readRecord(credentialKey);
+    const settings = readSettings(record);
     if (githubSettings === previousSettings) githubSettings = settings;
   } catch {
     return failure("storageUnavailable");
@@ -66,9 +82,9 @@ async function initialize() {
 }
 async function getCurrentUser() {
   const { pat } = githubSettings;
-  if (!pat) return { ok: true, login: null };
+  if (!pat) return { ok: true, login: null, user: null };
   const result = await verifyPat(pat);
-  if (!result.ok && result.error === "invalidPat") return { ok: true, login: null };
+  if (result.ok === false && result.error === "invalidPat") return { ok: true, login: null, user: null };
   return result;
 }
 async function update(changes) {
@@ -87,47 +103,53 @@ function resetGitHub() {
   githubSettings = readSettings(void 0);
 }
 
-// src_host/index.ts
-var inject = ["connection", "credentials"];
-var authorizationPending = false;
-function apply(ctx2) {
-  ctx2.effect(() => initCtx(ctx2), "health: Host context");
-  ctx2.effect(() => resetGitHub, "health: GitHub API");
+// src_host/routes/utils.ts
+function parseReqQuery(request) {
+  return request.json().catch(() => null);
+}
+
+// src_host/routes/github/auth.ts
+var actionHandlers = {
+  status: initialize,
+  disconnect,
+  authorize
+};
+async function handleAuthorization(request) {
+  const payload = await parseReqQuery(request);
+  const action = payload?.action;
+  const pendingResult = actionHandlers[action](payload);
+  try {
+    return Response.json(await pendingResult);
+  } catch {
+    return Response.json({ ok: false, error: "storageUnavailable" });
+  }
+}
+async function disconnect() {
+  await update({ pat: null });
+  return { ok: true, login: null, user: null };
+}
+async function authorize(payload) {
+  const pat = typeof payload.pat === "string" ? payload.pat.trim() : "";
+  const result = await verifyPat(pat);
+  if (result.ok) await update({ pat });
+  return result;
+}
+
+// src_host/routes/github/index.ts
+onInitCtx((ctx2) => {
   ctx2.connection.fetch.register({
     path: "/api/dsh-health/github",
     methods: ["POST"],
     requestBody: "buffered",
     fetch: handleAuthorization
   });
-}
-async function handleAuthorization(request) {
-  if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
-    return new Response(null, { status: 415 });
-  }
-  const payload = await request.json().catch(() => null);
-  const action = payload?.action;
-  if (action === "status") {
-    return Response.json(await initialize());
-  }
-  if (action !== "disconnect" && action !== "authorize") return new Response(null, { status: 400 });
-  if (authorizationPending) {
-    return Response.json({ ok: false, error: "verificationPending" });
-  }
-  authorizationPending = true;
-  try {
-    if (action === "disconnect") {
-      await update({ pat: null });
-      return Response.json({ ok: true, login: null });
-    }
-    const pat = typeof payload?.pat === "string" ? payload.pat.trim() : "";
-    const result = await verifyPat(pat);
-    if (result.ok) await update({ pat });
-    return Response.json(result);
-  } catch {
-    return Response.json({ ok: false, error: "storageUnavailable" });
-  } finally {
-    authorizationPending = false;
-  }
+});
+
+// src_host/index.ts
+var inject = ["connection", "credentials"];
+function apply(ctx2) {
+  ctx2.effect(() => initCtx(ctx2), "health: Host context");
+  ctx2.effect(() => resetGitHub, "health: GitHub API");
 }
 export {
   apply,

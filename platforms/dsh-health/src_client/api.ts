@@ -12,6 +12,6 @@ async function postJson<TResult>(path: string, payload: unknown): Promise<TResul
   return response.json()
 }
 
-export function requestAuthorization(payload: AuthorizationRequest): Promise<AuthorizationResult> {
+export function reqGithubAuth(payload: AuthorizationRequest): Promise<AuthorizationResult> {
   return postJson<AuthorizationResult>('api/dsh-health/github', payload)
 }

@@ -39,10 +39,16 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react2 = require("react");
+var import_react4 = require("react");
 
 // src_client/HealthPanel.tsx
-var import_react = __toESM(require("react"), 1);
+var import_react3 = __toESM(require("react"), 1);
+
+// src_client/auth/GithubAuth.tsx
+var import_react2 = __toESM(require("react"), 1);
+
+// src_client/auth/useGithubAuth.ts
+var import_react = require("react");
 
 // src_client/api.ts
 async function postJson(path, payload) {
@@ -54,16 +60,58 @@ async function postJson(path, payload) {
   if (!response.ok) throw new Error(`POST ${path} failed (${response.status})`);
   return response.json();
 }
-function requestAuthorization(payload) {
+function reqGithubAuth(payload) {
   return postJson("api/dsh-health/github", payload);
 }
 
-// src_client/HealthPanel.tsx
+// src_client/auth/useGithubAuth.ts
+var gitUser;
+var userRevision = 0;
+var listeners = /* @__PURE__ */ new Set();
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function getGitUser() {
+  return gitUser;
+}
+async function syncAuthorization(payload) {
+  const revision = userRevision;
+  const result = await reqGithubAuth(payload);
+  if (result.ok === false || payload.action === "status" && revision !== userRevision) return result;
+  userRevision += 1;
+  const user = result.user ? Object.freeze(result.user) : null;
+  if (gitUser !== user) {
+    gitUser = user;
+    listeners.forEach((listener) => listener());
+  }
+  return result;
+}
+function refreshGitUser() {
+  return syncAuthorization({ action: "status" });
+}
+function authorize(pat) {
+  return syncAuthorization({ action: "authorize", pat });
+}
+function disconnect() {
+  return syncAuthorization({ action: "disconnect" });
+}
+function useGithubAuth() {
+  return {
+    gitUser: (0, import_react.useSyncExternalStore)(subscribe, getGitUser),
+    refreshGitUser,
+    authorize,
+    disconnect
+  };
+}
+
+// src_client/auth/GithubAuth.tsx
 var githubErrors = [
   "invalidPat",
   "githubDenied",
   "githubUnavailable",
-  "verificationPending",
   "storageUnavailable"
 ];
 var controlStyle = {
@@ -80,46 +128,50 @@ var primaryButtonStyle = {
   color: "var(--dsw-alias-label-primary-foreground)"
 };
 var linkStyle = { color: "var(--dsw-alias-brand-primary)", textDecoration: "underline" };
-function HealthPanel({ t }) {
-  const patId = (0, import_react.useId)();
-  const [login, setLogin] = (0, import_react.useState)();
-  const [statusAttempt, setStatusAttempt] = (0, import_react.useState)(0);
-  const [busy, setBusy] = (0, import_react.useState)(false);
-  const [error, setError] = (0, import_react.useState)("");
-  (0, import_react.useEffect)(() => {
+function GithubAuth({ t }) {
+  const patId = (0, import_react2.useId)();
+  const { gitUser: gitUser2, refreshGitUser: refreshGitUser2, authorize: authorize2, disconnect: disconnect2 } = useGithubAuth();
+  const [statusLoaded, setStatusLoaded] = (0, import_react2.useState)(false);
+  const [statusAttempt, setStatusAttempt] = (0, import_react2.useState)(0);
+  const [busy, setBusy] = (0, import_react2.useState)(false);
+  const [error, setError] = (0, import_react2.useState)("");
+  const login = statusLoaded ? gitUser2?.login ?? null : void 0;
+  (0, import_react2.useEffect)(() => {
     let active = true;
-    requestAuthorization({ action: "status" }).then((result) => {
+    refreshGitUser2().then((result) => {
       if (!active) return;
-      if (result.ok) setLogin(result.login);
-      else setError(githubErrors.includes(result.error) ? result.error : "connectionError");
+      if (result.ok === true) {
+        setStatusLoaded(true);
+      } else {
+        setError(githubErrors.includes(result.error) ? result.error : "connectionError");
+      }
     }).catch(() => {
       if (active) setError("connectionError");
     });
     return () => {
       active = false;
     };
-  }, [statusAttempt]);
-  async function updateAuthorization(payload) {
+  }, [refreshGitUser2, statusAttempt]);
+  async function updateAuthorization(request) {
     setBusy(true);
     setError("");
     try {
-      const result = await requestAuthorization(payload);
-      if (result.ok) setLogin(result.login);
-      else setError(githubErrors.includes(result.error) ? result.error : "connectionError");
+      const result = await request();
+      if (result.ok === false) setError(githubErrors.includes(result.error) ? result.error : "connectionError");
     } catch {
       setError("connectionError");
     } finally {
       setBusy(false);
     }
   }
-  async function authorize(event) {
+  async function handleAuthorize(event) {
     event.preventDefault();
     const input = event.currentTarget.elements.namedItem("pat");
     if (!(input instanceof HTMLInputElement)) return;
-    await updateAuthorization({ action: "authorize", pat: input.value });
+    await updateAuthorization(() => authorize2(input.value));
     input.value = "";
   }
-  return /* @__PURE__ */ import_react.default.createElement("section", { style: { padding: "var(--dsh-frame-top-clearance, 24px) 24px 24px" } }, /* @__PURE__ */ import_react.default.createElement("h2", null, t("githubAuthorization")), login === void 0 && !error && /* @__PURE__ */ import_react.default.createElement("p", { role: "status" }, t("loading")), login === null && /* @__PURE__ */ import_react.default.createElement("form", { onSubmit: authorize, autoComplete: "off" }, /* @__PURE__ */ import_react.default.createElement("label", { htmlFor: patId }, t("pat")), /* @__PURE__ */ import_react.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react.default.createElement(
+  return /* @__PURE__ */ import_react2.default.createElement(import_react2.default.Fragment, null, /* @__PURE__ */ import_react2.default.createElement("h2", null, t("githubAuthorization")), login === void 0 && !error && /* @__PURE__ */ import_react2.default.createElement("p", { role: "status" }, t("loading")), login === null && /* @__PURE__ */ import_react2.default.createElement("form", { onSubmit: handleAuthorize, autoComplete: "off" }, /* @__PURE__ */ import_react2.default.createElement("label", { htmlFor: patId }, t("pat")), /* @__PURE__ */ import_react2.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react2.default.createElement(
     "input",
     {
       id: patId,
@@ -130,7 +182,7 @@ function HealthPanel({ t }) {
       "aria-describedby": `${patId}-help`,
       style: { ...controlStyle, boxSizing: "border-box", width: 320, maxWidth: "100%" }
     }
-  ), /* @__PURE__ */ import_react.default.createElement("button", { type: "submit", style: primaryButtonStyle, disabled: busy }, t(busy ? "authorizing" : "authorize"))), /* @__PURE__ */ import_react.default.createElement("p", { id: `${patId}-help`, style: { color: "var(--dsw-alias-label-secondary)" } }, t("patPermissions")), /* @__PURE__ */ import_react.default.createElement("div", { style: { display: "flex", gap: 16, flexWrap: "wrap" } }, /* @__PURE__ */ import_react.default.createElement(
+  ), /* @__PURE__ */ import_react2.default.createElement("button", { type: "submit", style: primaryButtonStyle, disabled: busy }, t(busy ? "authorizing" : "authorize"))), /* @__PURE__ */ import_react2.default.createElement("p", { id: `${patId}-help`, style: { color: "var(--dsw-alias-label-secondary)" } }, t("patPermissions")), /* @__PURE__ */ import_react2.default.createElement("div", { style: { display: "flex", gap: 16, flexWrap: "wrap" } }, /* @__PURE__ */ import_react2.default.createElement(
     "a",
     {
       href: "https://github.com/settings/personal-access-tokens/new",
@@ -139,7 +191,7 @@ function HealthPanel({ t }) {
       style: linkStyle
     },
     t("createFineGrainedPat")
-  ), /* @__PURE__ */ import_react.default.createElement(
+  ), /* @__PURE__ */ import_react2.default.createElement(
     "a",
     {
       href: "https://github.com/settings/tokens/new?description=DSH%20Health",
@@ -148,7 +200,7 @@ function HealthPanel({ t }) {
       style: linkStyle
     },
     t("createClassicPat")
-  ))), login && /* @__PURE__ */ import_react.default.createElement("div", null, /* @__PURE__ */ import_react.default.createElement("p", null, t("authorized"), " \xB7 ", /* @__PURE__ */ import_react.default.createElement("strong", null, "@", login)), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", style: controlStyle, disabled: busy, onClick: () => updateAuthorization({ action: "disconnect" }) }, t(busy ? "disconnecting" : "disconnect"))), error && /* @__PURE__ */ import_react.default.createElement("p", { role: "alert", style: { color: "var(--dsw-alias-state-error-primary)" } }, t(error)), login === void 0 && error && /* @__PURE__ */ import_react.default.createElement(
+  ))), login && /* @__PURE__ */ import_react2.default.createElement("div", null, /* @__PURE__ */ import_react2.default.createElement("p", null, t("authorized"), " \xB7 ", /* @__PURE__ */ import_react2.default.createElement("strong", null, "@", login)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", style: controlStyle, disabled: busy, onClick: () => updateAuthorization(disconnect2) }, t(busy ? "disconnecting" : "disconnect"))), error && /* @__PURE__ */ import_react2.default.createElement("p", { role: "alert", style: { color: "var(--dsw-alias-state-error-primary)" } }, t(error)), login === void 0 && error && /* @__PURE__ */ import_react2.default.createElement(
     "button",
     {
       type: "button",
@@ -162,11 +214,16 @@ function HealthPanel({ t }) {
   ));
 }
 
+// src_client/HealthPanel.tsx
+function HealthPanel({ t }) {
+  return /* @__PURE__ */ import_react3.default.createElement("section", { style: { padding: "var(--dsh-frame-top-clearance, 24px) 24px 24px" } }, /* @__PURE__ */ import_react3.default.createElement(GithubAuth, { t }));
+}
+
 // src_client/index.ts
 var panelId = "dsh-health";
 var locale = "health";
 function HealthIcon({ size = 16 }) {
-  return (0, import_react2.createElement)(
+  return (0, import_react4.createElement)(
     "svg",
     {
       viewBox: "0 0 24 24",
@@ -178,7 +235,7 @@ function HealthIcon({ size = 16 }) {
       strokeLinejoin: "round",
       "aria-hidden": true
     },
-    (0, import_react2.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" })
+    (0, import_react4.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" })
   );
 }
 var inject = ["slots", "locale"];
@@ -202,7 +259,6 @@ function apply(ctx) {
         invalidPat: "PAT \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u68C0\u67E5\u540E\u91CD\u65B0\u8F93\u5165\u3002",
         githubDenied: "GitHub \u62D2\u7EDD\u4E86\u8BF7\u6C42\u6216\u89E6\u53D1\u9650\u6D41\uFF0C\u8BF7\u68C0\u67E5\u4EE4\u724C\u8BBE\u7F6E\u6216\u7A0D\u540E\u91CD\u8BD5\u3002",
         githubUnavailable: "\u65E0\u6CD5\u9A8C\u8BC1 GitHub \u8D26\u53F7\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002",
-        verificationPending: "\u53E6\u4E00\u4E2A GitHub \u6388\u6743\u64CD\u4F5C\u6B63\u5728\u5904\u7406\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
         storageUnavailable: "\u65E0\u6CD5\u8BFB\u53D6\u6216\u4FDD\u5B58\u672C\u5730 GitHub \u51ED\u636E\uFF0C\u8BF7\u91CD\u8BD5\u3002",
         connectionError: "\u65E0\u6CD5\u8FDE\u63A5\u5230 DSH Host\uFF0C\u8BF7\u91CD\u8BD5\u3002"
       },
@@ -223,7 +279,6 @@ function apply(ctx) {
         invalidPat: "The PAT is invalid or expired. Check it and try again.",
         githubDenied: "GitHub denied or rate-limited the request. Check the token settings or try again later.",
         githubUnavailable: "Could not verify the GitHub account. Check your connection and try again.",
-        verificationPending: "Another GitHub authorization change is in progress. Try again shortly.",
         storageUnavailable: "Could not read or save local GitHub credentials. Try again.",
         connectionError: "Could not connect to the DSH Host. Try again."
       }

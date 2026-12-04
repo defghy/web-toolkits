@@ -8,6 +8,13 @@ export type AuthorizationError =
   | 'githubUnavailable'
   | 'storageUnavailable'
 
+export interface GitHubUser {
+  readonly login: string
+  readonly id: number | null
+  readonly name: string | null
+  readonly avatarUrl: string | null
+}
+
 export type AuthorizationResult =
-  | { ok: true; login: string | null }
+  | { ok: true; login: string | null; user: GitHubUser | null }
   | { ok: false; error: AuthorizationError }
