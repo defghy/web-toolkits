@@ -230,10 +230,6 @@ importers:
         version: 3.5.40(typescript@6.0.3)
 
   platforms/dsh-health:
-    dependencies:
-      isomorphic-git:
-        specifier: 1.44.19
-        version: 1.44.19
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: 4.1.0
@@ -250,6 +246,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      isomorphic-git:
+        specifier: 1.44.19
+        version: 1.44.19
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
