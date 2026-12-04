@@ -1,14 +1,6 @@
+import type { CredentialKey, CredentialRecord } from '@deepseek-ai/dsh-credentials'
 import type { AuthorizationError, AuthorizationResult } from './github-authorization'
-
-type CredentialRecord = { kind: 'grant'; payload: unknown } | { kind: 'api-key' }
-
-export interface GitHubCredentialStore {
-  readRecord(key: string): Promise<CredentialRecord | undefined>
-  modifyRecord(
-    key: string,
-    mutate: (current: CredentialRecord | undefined) => Promise<CredentialRecord>
-  ): Promise<CredentialRecord | undefined>
-}
+import { getCtx } from './global'
 
 interface GitHubSettings {
   repositoryUrl: string | null
@@ -18,10 +10,9 @@ interface GitHubSettings {
 
 type GitHubFailure = { ok: false; error: AuthorizationError }
 
-const credentialKey = 'dsh-health/github'
+const credentialKey = 'dsh-health/github' as CredentialKey
 const patPattern = /^[A-Za-z0-9_]+$/
 let githubSettings = readSettings(undefined)
-let patUpdatePending = false
 
 function failure(error: AuthorizationError): GitHubFailure {
   return { ok: false, error }
@@ -39,7 +30,9 @@ function readSettings(record: CredentialRecord | undefined): GitHubSettings {
   }
 }
 
-async function fetchUser(pat: string): Promise<{ ok: true; login: string } | GitHubFailure> {
+export async function verifyPat(pat: string): Promise<{ ok: true; login: string } | GitHubFailure> {
+  if (!patPattern.test(pat)) return failure('invalidPat')
+
   try {
     const response = await fetch('https://api.github.com/user', {
       headers: {
@@ -65,10 +58,10 @@ async function fetchUser(pat: string): Promise<{ ok: true; login: string } | Git
   }
 }
 
-export async function initialize(credentials: GitHubCredentialStore): Promise<AuthorizationResult> {
+export async function initialize(): Promise<AuthorizationResult> {
   const previousSettings = githubSettings
   try {
-    const settings = readSettings(await credentials.readRecord(credentialKey))
+    const settings = readSettings(await getCtx().credentials.readRecord(credentialKey))
     if (githubSettings === previousSettings) githubSettings = settings
   } catch {
     return failure('storageUnavailable')
@@ -79,52 +72,23 @@ export async function initialize(credentials: GitHubCredentialStore): Promise<Au
 
 export async function getCurrentUser(): Promise<AuthorizationResult> {
   const { pat } = githubSettings
-  if (!pat || !patPattern.test(pat)) return { ok: true, login: null }
-  const result = await fetchUser(pat)
+  if (!pat) return { ok: true, login: null }
+  const result = await verifyPat(pat)
   if (!result.ok && result.error === 'invalidPat') return { ok: true, login: null }
   return result
 }
 
-export async function update(
-  credentials: GitHubCredentialStore,
-  changes: Partial<GitHubSettings>
-): Promise<{ ok: true; login?: string } | GitHubFailure> {
-  const pat = changes.pat?.trim() ?? changes.pat
-  if (typeof pat === 'string' && !patPattern.test(pat)) return failure('invalidPat')
-
-  const changesPat = pat !== undefined
-  if (changesPat) {
-    if (patUpdatePending) return failure('verificationPending')
-    patUpdatePending = true
-  }
-
-  try {
-    let login: string | undefined
-    if (typeof pat === 'string') {
-      const result = await fetchUser(pat)
-      if (!result.ok) return result
-      login = result.login
-    }
-
-    const saved = await credentials.modifyRecord(credentialKey, async record => {
-      const current = readSettings(record)
-      const { repositoryUrl = current.repositoryUrl, localProjectPath = current.localProjectPath } = changes
-      return {
-        kind: 'grant',
-        payload: {
-          repositoryUrl,
-          localProjectPath,
-          pat: pat === undefined ? current.pat : pat,
-        },
-      }
-    })
-    githubSettings = readSettings(saved)
-    return { ok: true, login }
-  } catch {
-    return failure('storageUnavailable')
-  } finally {
-    if (changesPat) patUpdatePending = false
-  }
+export async function update(changes: Partial<GitHubSettings>): Promise<void> {
+  const saved = await getCtx().credentials.modifyRecord(credentialKey, async record => {
+    const current = readSettings(record)
+    const {
+      repositoryUrl = current.repositoryUrl,
+      localProjectPath = current.localProjectPath,
+      pat = current.pat,
+    } = changes
+    return { kind: 'grant', payload: { repositoryUrl, localProjectPath, pat } }
+  })
+  githubSettings = readSettings(saved)
 }
 
 export function resetGitHub() {

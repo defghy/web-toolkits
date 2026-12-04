@@ -1,25 +1,14 @@
-import { initialize, resetGitHub, update } from './api-github'
-import type { GitHubCredentialStore } from './api-github'
+import type { Context } from '@deepseek-ai/cordis'
+import { initialize, resetGitHub, update, verifyPat } from './api-github'
 import type { AuthorizationResult } from './github-authorization'
-
-interface HostContext {
-  effect(setup: () => () => void, label: string): () => void
-  credentials: GitHubCredentialStore
-  connection: {
-    fetch: {
-      register(route: {
-        path: string
-        methods: readonly string[]
-        requestBody: 'buffered'
-        fetch: (request: Request) => Promise<Response>
-      }): () => void
-    }
-  }
-}
+import { initCtx } from './global'
 
 export const inject = ['connection', 'credentials']
 
-export function apply(ctx: HostContext) {
+let authorizationPending = false
+
+export function apply(ctx: Context) {
+  ctx.effect(() => initCtx(ctx), 'health: Host context')
   ctx.effect(() => resetGitHub, 'health: GitHub API')
 
   ctx.connection.fetch.register({
@@ -28,22 +17,36 @@ export function apply(ctx: HostContext) {
     requestBody: 'buffered',
     fetch: handleAuthorization,
   })
+}
 
-  async function handleAuthorization(request: Request) {
-    if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
-      return new Response(null, { status: 415 })
+async function handleAuthorization(request: Request) {
+  if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') {
+    return new Response(null, { status: 415 })
+  }
+  const payload: { action?: unknown; pat?: unknown } | null = await request.json().catch(() => null)
+  const action = payload?.action
+  if (action === 'status') {
+    return Response.json(await initialize())
+  }
+  if (action !== 'disconnect' && action !== 'authorize') return new Response(null, { status: 400 })
+  if (authorizationPending) {
+    return Response.json({ ok: false, error: 'verificationPending' } satisfies AuthorizationResult)
+  }
+
+  authorizationPending = true
+  try {
+    if (action === 'disconnect') {
+      await update({ pat: null })
+      return Response.json({ ok: true, login: null } satisfies AuthorizationResult)
     }
-    const payload: { action?: unknown; pat?: unknown } | null = await request.json().catch(() => null)
-    const action = payload?.action
-    if (action === 'status') {
-      return Response.json(await initialize(ctx.credentials))
-    }
-    if (action === 'disconnect' || action === 'authorize') {
-      const pat = typeof payload?.pat === 'string' ? payload.pat : ''
-      const result = await update(ctx.credentials, { pat: action === 'disconnect' ? null : pat })
-      const response: AuthorizationResult = result.ok ? { ok: true, login: result.login ?? null } : result
-      return Response.json(response)
-    }
-    return new Response(null, { status: 400 })
+
+    const pat = typeof payload?.pat === 'string' ? payload.pat.trim() : ''
+    const result = await verifyPat(pat)
+    if (result.ok) await update({ pat })
+    return Response.json(result)
+  } catch {
+    return Response.json({ ok: false, error: 'storageUnavailable' } satisfies AuthorizationResult)
+  } finally {
+    authorizationPending = false
   }
 }
