@@ -3,7 +3,6 @@
   "compilerOptions": {
     "allowJs": false,
     "jsx": "react",
-    "noImplicitAny": true,
     "types": []
   },
   "include": ["src_client", "src_host"]
