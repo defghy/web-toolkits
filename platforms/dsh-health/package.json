@@ -2,7 +2,7 @@
   "name": "@local/dsh-health",
   "version": "0.1.0",
   "private": true,
-  "description": "A DeepSeek Harness health plugin with a test alert button.",
+  "description": "A DeepSeek Harness Health panel with GitHub PAT authorization.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build-client.mjs",

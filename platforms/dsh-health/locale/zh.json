@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Health",
-    "description": "在 DSH 侧边栏添加 Health 面板。点击面板里的测试按钮会打开原生提示框。"
+    "description": "在 DSH 侧边栏添加 Health 面板，支持通过 PAT 授权 GitHub 并显示已绑定的账号。"
   }
 }
