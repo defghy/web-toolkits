@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { AuthorizationError, AuthorizationRequest, AuthorizationResult } from '../src_host/github-authorization'
 
-const githubErrors = ['invalidPat', 'githubDenied', 'githubUnavailable', 'verificationPending']
+const githubErrors: readonly AuthorizationError[] = ['invalidPat', 'githubDenied', 'githubUnavailable', 'verificationPending']
 
 const controlStyle = {
   padding: '6px 14px',
@@ -19,27 +21,27 @@ const primaryButtonStyle = {
 
 const linkStyle = { color: 'var(--dsw-alias-brand-primary)', textDecoration: 'underline' }
 
-async function requestAuthorization(action, pat, signal) {
+async function requestAuthorization(payload: AuthorizationRequest, signal?: AbortSignal): Promise<AuthorizationResult> {
   const response = await fetch('api/dsh-health/github', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, pat }),
+    body: JSON.stringify(payload),
     signal,
   })
   if (!response.ok) throw new Error('Health authorization request failed')
   return response.json()
 }
 
-export function HealthPanel({ t }) {
+export function HealthPanel({ t }: { t: (key: string) => string }) {
   const patId = useId()
-  const [login, setLogin] = useState(undefined)
+  const [login, setLogin] = useState<string | null>()
   const [statusAttempt, setStatusAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<AuthorizationError | 'connectionError' | ''>('')
 
   useEffect(() => {
     const controller = new AbortController()
-    requestAuthorization('status', undefined, controller.signal)
+    requestAuthorization({ action: 'status' }, controller.signal)
       .then(result => {
         if (controller.signal.aborted) return
         if (result.ok) setLogin(result.login)
@@ -51,11 +53,11 @@ export function HealthPanel({ t }) {
     return () => controller.abort()
   }, [statusAttempt])
 
-  async function updateAuthorization(action, pat) {
+  async function updateAuthorization(payload: AuthorizationRequest) {
     setBusy(true)
     setError('')
     try {
-      const result = await requestAuthorization(action, pat)
+      const result = await requestAuthorization(payload)
       if (result.ok) setLogin(result.login)
       else setError(githubErrors.includes(result.error) ? result.error : 'connectionError')
     } catch {
@@ -65,10 +67,11 @@ export function HealthPanel({ t }) {
     }
   }
 
-  async function authorize(event) {
+  async function authorize(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const input = event.currentTarget.elements.namedItem('pat')
-    await updateAuthorization('authorize', input.value)
+    if (!(input instanceof HTMLInputElement)) return
+    await updateAuthorization({ action: 'authorize', pat: input.value })
     input.value = ''
   }
 
@@ -121,7 +124,7 @@ export function HealthPanel({ t }) {
           <p>
             {t('authorized')} · <strong>@{login}</strong>
           </p>
-          <button type="button" style={controlStyle} disabled={busy} onClick={() => updateAuthorization('disconnect')}>
+          <button type="button" style={controlStyle} disabled={busy} onClick={() => updateAuthorization({ action: 'disconnect' })}>
             {t(busy ? 'disconnecting' : 'disconnect')}
           </button>
         </div>

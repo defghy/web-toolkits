@@ -5,8 +5,8 @@ import { promisify } from 'node:util';
 
 const buildIntervalMs = 300;
 const run = promisify(execFile);
-const source = new URL('../src/', import.meta.url);
-const buildScript = fileURLToPath(new URL('./build-client.mjs', import.meta.url));
+const sources = ['../src_client/', '../src_host/'];
+const buildScript = fileURLToPath(new URL('./build.mjs', import.meta.url));
 
 let timer;
 let building = false;
@@ -15,10 +15,10 @@ let pending = false;
 function scheduleBuild() {
   pending = true;
   if (building || timer !== undefined) return;
-  timer = setTimeout(buildClient, buildIntervalMs);
+  timer = setTimeout(buildPlugin, buildIntervalMs);
 }
 
-async function buildClient() {
+async function buildPlugin() {
   timer = undefined;
   building = true;
   pending = false;
@@ -26,7 +26,7 @@ async function buildClient() {
   try {
     const { stderr } = await run(process.execPath, [buildScript]);
     if (stderr) process.stderr.write(stderr);
-    console.log('client.js 构建完成');
+    console.log('index.js 和 client.js 构建完成');
   } catch (error) {
     console.error(error.stderr?.trim() || error.message);
   } finally {
@@ -35,6 +35,10 @@ async function buildClient() {
   }
 }
 
-watch(source, { recursive: true }, scheduleBuild);
-console.log(`监听 ${fileURLToPath(source)}`);
+for (const path of sources) {
+  const source = new URL(path, import.meta.url);
+  watch(source, { recursive: true }, scheduleBuild);
+  console.log(`监听 ${fileURLToPath(source)}`);
+}
+
 scheduleBuild();

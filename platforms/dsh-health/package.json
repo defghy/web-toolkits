@@ -5,8 +5,9 @@
   "description": "A DeepSeek Harness Health panel with GitHub PAT authorization.",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-client.mjs",
-    "dev": "node scripts/dev.mjs"
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "exports": {
     ".": "./index.js",
@@ -27,6 +28,8 @@
     }
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@types/react": "^18.3.0",
+    "esbuild": "0.28.2",
+    "typescript": "^6.0.3"
   }
 }

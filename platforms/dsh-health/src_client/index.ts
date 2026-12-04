@@ -1,10 +1,26 @@
 import { createElement as h } from 'react'
-import { HealthPanel } from './HealthPanel.jsx'
+import { HealthPanel } from './HealthPanel'
+
+interface ClientContext {
+  effect(setup: () => () => void, label: string): () => void
+  locale: {
+    register(namespace: string, dictionaries: Record<string, Record<string, string>>): () => void
+    bind(namespace: string): (key: string) => string
+  }
+  slots: {
+    inject(name: 'main' | 'sidebar.panellist', setup: () => () => void): void
+    register(options: { name: 'main'; key: string; locale: string }, component: typeof HealthPanel): () => void
+    register(
+      options: { name: 'sidebar.panellist'; id: string; label: () => string; locale: string },
+      component: typeof HealthIcon
+    ): () => void
+  }
+}
 
 const panelId = 'dsh-health'
 const locale = 'health'
 
-function HealthIcon({ size = 16 }) {
+function HealthIcon({ size = 16 }: { size?: number }) {
   return h(
     'svg',
     {
@@ -23,7 +39,7 @@ function HealthIcon({ size = 16 }) {
 
 export const inject = ['slots', 'locale']
 
-export function apply(ctx) {
+export function apply(ctx: ClientContext) {
   ctx.effect(
     () =>
       ctx.locale.register(locale, {
