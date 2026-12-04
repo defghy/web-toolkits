@@ -43,6 +43,23 @@ var import_react2 = require("react");
 
 // src_client/HealthPanel.tsx
 var import_react = __toESM(require("react"), 1);
+
+// src_client/api.ts
+async function postJson(path, payload, signal) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal
+  });
+  if (!response.ok) throw new Error(`POST ${path} failed (${response.status})`);
+  return response.json();
+}
+function requestAuthorization(payload, signal) {
+  return postJson("api/dsh-health/github", payload, signal);
+}
+
+// src_client/HealthPanel.tsx
 var githubErrors = ["invalidPat", "githubDenied", "githubUnavailable", "verificationPending"];
 var controlStyle = {
   padding: "6px 14px",
@@ -58,16 +75,6 @@ var primaryButtonStyle = {
   color: "var(--dsw-alias-label-primary-foreground)"
 };
 var linkStyle = { color: "var(--dsw-alias-brand-primary)", textDecoration: "underline" };
-async function requestAuthorization(payload, signal) {
-  const response = await fetch("api/dsh-health/github", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal
-  });
-  if (!response.ok) throw new Error("Health authorization request failed");
-  return response.json();
-}
 function HealthPanel({ t }) {
   const patId = (0, import_react.useId)();
   const [login, setLogin] = (0, import_react.useState)();

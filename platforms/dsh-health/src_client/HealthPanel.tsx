@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { AuthorizationError, AuthorizationRequest, AuthorizationResult } from '../src_host/github-authorization'
+import { requestAuthorization } from './api'
+import type { AuthorizationError, AuthorizationRequest } from './api'
 
 const githubErrors: readonly AuthorizationError[] = ['invalidPat', 'githubDenied', 'githubUnavailable', 'verificationPending']
 
@@ -20,17 +21,6 @@ const primaryButtonStyle = {
 }
 
 const linkStyle = { color: 'var(--dsw-alias-brand-primary)', textDecoration: 'underline' }
-
-async function requestAuthorization(payload: AuthorizationRequest, signal?: AbortSignal): Promise<AuthorizationResult> {
-  const response = await fetch('api/dsh-health/github', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal,
-  })
-  if (!response.ok) throw new Error('Health authorization request failed')
-  return response.json()
-}
 
 export function HealthPanel({ t }: { t: (key: string) => string }) {
   const patId = useId()
