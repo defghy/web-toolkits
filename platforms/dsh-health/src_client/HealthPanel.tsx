@@ -3,7 +3,13 @@ import type { FormEvent } from 'react'
 import { requestAuthorization } from './api'
 import type { AuthorizationError, AuthorizationRequest } from './api'
 
-const githubErrors: readonly AuthorizationError[] = ['invalidPat', 'githubDenied', 'githubUnavailable', 'verificationPending']
+const githubErrors: readonly AuthorizationError[] = [
+  'invalidPat',
+  'githubDenied',
+  'githubUnavailable',
+  'verificationPending',
+  'storageUnavailable',
+]
 
 const controlStyle = {
   padding: '6px 14px',
@@ -30,17 +36,19 @@ export function HealthPanel({ t }: { t: (key: string) => string }) {
   const [error, setError] = useState<AuthorizationError | 'connectionError' | ''>('')
 
   useEffect(() => {
-    const controller = new AbortController()
-    requestAuthorization({ action: 'status' }, controller.signal)
+    let active = true
+    requestAuthorization({ action: 'status' })
       .then(result => {
-        if (controller.signal.aborted) return
+        if (!active) return
         if (result.ok) setLogin(result.login)
-        else setError('connectionError')
+        else setError(githubErrors.includes(result.error) ? result.error : 'connectionError')
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError('connectionError')
+        if (active) setError('connectionError')
       })
-    return () => controller.abort()
+    return () => {
+      active = false
+    }
   }, [statusAttempt])
 
   async function updateAuthorization(payload: AuthorizationRequest) {

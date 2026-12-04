@@ -1,7 +1,10 @@
-import type { AuthorizationError, AuthorizationResult } from './github-authorization'
+import { initialize, resetGitHub, update } from './api-github'
+import type { GitHubCredentialStore } from './api-github'
+import type { AuthorizationResult } from './github-authorization'
 
 interface HostContext {
   effect(setup: () => () => void, label: string): () => void
+  credentials: GitHubCredentialStore
   connection: {
     fetch: {
       register(route: {
@@ -14,27 +17,10 @@ interface HostContext {
   }
 }
 
-export const inject = ['connection']
-
-function success(login: string | null) {
-  return Response.json({ ok: true, login } satisfies AuthorizationResult)
-}
-
-function failure(error: AuthorizationError) {
-  return Response.json({ ok: false, error } satisfies AuthorizationResult)
-}
+export const inject = ['connection', 'credentials']
 
 export function apply(ctx: HostContext) {
-  let credentials: { login: string; pat: string } | undefined
-  let verification: AbortController | undefined
-
-  function clearAuthorization() {
-    credentials = undefined
-    verification?.abort()
-    verification = undefined
-  }
-
-  ctx.effect(() => clearAuthorization, 'health: GitHub credentials')
+  ctx.effect(() => resetGitHub, 'health: GitHub API')
 
   ctx.connection.fetch.register({
     path: '/api/dsh-health/github',
@@ -49,53 +35,15 @@ export function apply(ctx: HostContext) {
     }
     const payload: { action?: unknown; pat?: unknown } | null = await request.json().catch(() => null)
     const action = payload?.action
-    if (action === 'disconnect') clearAuthorization()
-    if (action === 'status' || action === 'disconnect') {
-      return success(credentials?.login ?? null)
+    if (action === 'status') {
+      return Response.json(await initialize(ctx.credentials))
     }
-    if (action !== 'authorize') return new Response(null, { status: 400 })
-    if (credentials) return success(credentials.login)
-    if (verification) return failure('verificationPending')
-
-    const pat = typeof payload?.pat === 'string' ? payload.pat.trim() : ''
-    if (!/^[A-Za-z0-9_]+$/.test(pat)) return failure('invalidPat')
-
-    const attempt = new AbortController()
-    verification = attempt
-    const requestSignal = AbortSignal.any([request.signal, attempt.signal, AbortSignal.timeout(15_000)])
-
-    try {
-      const response = await fetch('https://api.github.com/user', {
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${pat}`,
-          'X-GitHub-Api-Version': '2026-03-10',
-        },
-        redirect: 'error',
-        signal: requestSignal,
-      })
-
-      if (!response.ok) {
-        await response.body?.cancel()
-        if (response.status === 401) return failure('invalidPat')
-        if (response.status === 403 || response.status === 429) {
-          return failure('githubDenied')
-        }
-        return failure('githubUnavailable')
-      }
-
-      const { login }: { login?: unknown } = await response.json()
-      if (typeof login !== 'string' || !login) {
-        return failure('githubUnavailable')
-      }
-
-      requestSignal.throwIfAborted()
-      credentials = { login, pat }
-      return success(login)
-    } catch {
-      return failure('githubUnavailable')
-    } finally {
-      if (verification === attempt) verification = undefined
+    if (action === 'disconnect' || action === 'authorize') {
+      const pat = typeof payload?.pat === 'string' ? payload.pat : ''
+      const result = await update(ctx.credentials, { pat: action === 'disconnect' ? null : pat })
+      const response: AuthorizationResult = result.ok ? { ok: true, login: result.login ?? null } : result
+      return Response.json(response)
     }
+    return new Response(null, { status: 400 })
   }
 }

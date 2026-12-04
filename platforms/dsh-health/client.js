@@ -45,22 +45,27 @@ var import_react2 = require("react");
 var import_react = __toESM(require("react"), 1);
 
 // src_client/api.ts
-async function postJson(path, payload, signal) {
+async function postJson(path, payload) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    signal
+    body: JSON.stringify(payload)
   });
   if (!response.ok) throw new Error(`POST ${path} failed (${response.status})`);
   return response.json();
 }
-function requestAuthorization(payload, signal) {
-  return postJson("api/dsh-health/github", payload, signal);
+function requestAuthorization(payload) {
+  return postJson("api/dsh-health/github", payload);
 }
 
 // src_client/HealthPanel.tsx
-var githubErrors = ["invalidPat", "githubDenied", "githubUnavailable", "verificationPending"];
+var githubErrors = [
+  "invalidPat",
+  "githubDenied",
+  "githubUnavailable",
+  "verificationPending",
+  "storageUnavailable"
+];
 var controlStyle = {
   padding: "6px 14px",
   border: "1px solid var(--dsw-alias-border-l3)",
@@ -82,15 +87,17 @@ function HealthPanel({ t }) {
   const [busy, setBusy] = (0, import_react.useState)(false);
   const [error, setError] = (0, import_react.useState)("");
   (0, import_react.useEffect)(() => {
-    const controller = new AbortController();
-    requestAuthorization({ action: "status" }, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
+    let active = true;
+    requestAuthorization({ action: "status" }).then((result) => {
+      if (!active) return;
       if (result.ok) setLogin(result.login);
-      else setError("connectionError");
+      else setError(githubErrors.includes(result.error) ? result.error : "connectionError");
     }).catch(() => {
-      if (!controller.signal.aborted) setError("connectionError");
+      if (active) setError("connectionError");
     });
-    return () => controller.abort();
+    return () => {
+      active = false;
+    };
   }, [statusAttempt]);
   async function updateAuthorization(payload) {
     setBusy(true);
@@ -191,11 +198,12 @@ function apply(ctx) {
         retry: "\u91CD\u8BD5",
         createFineGrainedPat: "\u521B\u5EFA\u7EC6\u7C92\u5EA6 PAT",
         createClassicPat: "\u521B\u5EFA\u7ECF\u5178 PAT",
-        patPermissions: "\u9A8C\u8BC1\u8D26\u53F7\u65E0\u9700\u7ED9 PAT \u6DFB\u52A0\u6743\u9650\u3002\u91CD\u542F DSH \u540E\u9700\u8981\u91CD\u65B0\u6388\u6743\u3002",
+        patPermissions: "\u9A8C\u8BC1\u8D26\u53F7\u65E0\u9700\u7ED9 PAT \u6DFB\u52A0\u6743\u9650\u3002\u6388\u6743\u6210\u529F\u540E\uFF0CPAT \u4F1A\u4FDD\u5B58\u5728\u672C\u673A\u3002",
         invalidPat: "PAT \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u68C0\u67E5\u540E\u91CD\u65B0\u8F93\u5165\u3002",
         githubDenied: "GitHub \u62D2\u7EDD\u4E86\u8BF7\u6C42\u6216\u89E6\u53D1\u9650\u6D41\uFF0C\u8BF7\u68C0\u67E5\u4EE4\u724C\u8BBE\u7F6E\u6216\u7A0D\u540E\u91CD\u8BD5\u3002",
         githubUnavailable: "\u65E0\u6CD5\u9A8C\u8BC1 GitHub \u8D26\u53F7\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002",
-        verificationPending: "GitHub \u6B63\u5728\u9A8C\u8BC1\u53E6\u4E00\u6B21\u6388\u6743\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
+        verificationPending: "\u53E6\u4E00\u4E2A GitHub \u6388\u6743\u64CD\u4F5C\u6B63\u5728\u5904\u7406\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
+        storageUnavailable: "\u65E0\u6CD5\u8BFB\u53D6\u6216\u4FDD\u5B58\u672C\u5730 GitHub \u51ED\u636E\uFF0C\u8BF7\u91CD\u8BD5\u3002",
         connectionError: "\u65E0\u6CD5\u8FDE\u63A5\u5230 DSH Host\uFF0C\u8BF7\u91CD\u8BD5\u3002"
       },
       en: {
@@ -211,11 +219,12 @@ function apply(ctx) {
         retry: "Retry",
         createFineGrainedPat: "Create a fine-grained PAT",
         createClassicPat: "Create a classic PAT",
-        patPermissions: "Account verification requires no additional token permissions. Authorize again after DSH restarts.",
+        patPermissions: "Account verification requires no additional token permissions. Your PAT is saved locally after authorization.",
         invalidPat: "The PAT is invalid or expired. Check it and try again.",
         githubDenied: "GitHub denied or rate-limited the request. Check the token settings or try again later.",
         githubUnavailable: "Could not verify the GitHub account. Check your connection and try again.",
-        verificationPending: "Another GitHub authorization is in progress. Try again shortly.",
+        verificationPending: "Another GitHub authorization change is in progress. Try again shortly.",
+        storageUnavailable: "Could not read or save local GitHub credentials. Try again.",
         connectionError: "Could not connect to the DSH Host. Try again."
       }
     }),
