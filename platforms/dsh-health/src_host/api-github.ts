@@ -1,48 +1,42 @@
-import type { CredentialKey, CredentialRecord } from '@deepseek-ai/dsh-credentials'
-import type { AuthorizationError, AuthorizationResult, GitHubUser } from './github-authorization'
-import { getCtx } from './global'
-
-interface GitHubSettings {
-  repositoryUrl: string | null
-  localProjectPath: string | null
-  pat: string | null
-}
+import fs from 'node:fs'
+import { clone as gitClone } from 'isomorphic-git'
+import gitHttp from 'isomorphic-git/http/node'
+import type { AuthorizationError, GitHubUser, RepositoryError } from './types'
 
 type GitHubFailure = { ok: false; error: AuthorizationError }
+type GitHubRequestOptions = { method: 'GET' } | { method: 'POST'; body: object }
 
-const credentialKey = 'dsh-health/github' as CredentialKey
 const patPattern = /^[A-Za-z0-9_]+$/
-let githubSettings = readSettings(undefined)
+const githubApiOrigin = 'https://api.github.com'
+export const githubUrl = 'https://github.com/'
+const fullNamePattern = /^[a-z\d-]+\/(?!\.{1,2}$)[a-z\d_.-]{1,100}$/i
 
 function failure(error: AuthorizationError): GitHubFailure {
   return { ok: false, error }
 }
 
-function readSettings(record: CredentialRecord | undefined): GitHubSettings {
-  const payload = record?.kind === 'grant' ? record.payload : undefined
-  if (!payload || typeof payload !== 'object') return { repositoryUrl: null, localProjectPath: null, pat: null }
-
-  const { repositoryUrl, localProjectPath, pat } = payload as Record<string, unknown>
-  return {
-    repositoryUrl: typeof repositoryUrl === 'string' ? repositoryUrl : null,
-    localProjectPath: typeof localProjectPath === 'string' ? localProjectPath : null,
-    pat: typeof pat === 'string' ? pat : null,
+function requestGitHub(path: string, pat: string, options: GitHubRequestOptions = { method: 'GET' }) {
+  const url = new URL(path, githubApiOrigin)
+  if (url.origin !== githubApiOrigin) throw new Error('Unexpected GitHub API origin')
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${pat}`,
+    'X-GitHub-Api-Version': '2026-03-10',
   }
+  return fetch(url, {
+    method: options.method,
+    headers: options.method === 'POST' ? { ...headers, 'Content-Type': 'application/json' } : headers,
+    body: options.method === 'POST' ? JSON.stringify(options.body) : undefined,
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
+  })
 }
 
 export async function verifyPat(pat: string): Promise<{ ok: true; login: string; user: GitHubUser } | GitHubFailure> {
   if (!patPattern.test(pat)) return failure('invalidPat')
 
   try {
-    const response = await fetch('https://api.github.com/user', {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${pat}`,
-        'X-GitHub-Api-Version': '2026-03-10',
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
-    })
+    const response = await requestGitHub('/user', pat)
 
     if (!response.ok) {
       await response.body?.cancel()
@@ -69,40 +63,87 @@ export async function verifyPat(pat: string): Promise<{ ok: true; login: string;
   }
 }
 
-export async function initialize(): Promise<AuthorizationResult> {
-  const previousSettings = githubSettings
-  try {
-    const record = await getCtx().credentials.readRecord(credentialKey)
-    const settings = readSettings(record)
-    if (githubSettings === previousSettings) githubSettings = settings
-  } catch {
-    return failure('storageUnavailable')
+export class RepositoryFailure extends Error {
+  constructor(readonly error: RepositoryError) {
+    super(error)
   }
-
-  return getCurrentUser()
 }
 
-export async function getCurrentUser(): Promise<AuthorizationResult> {
-  const { pat } = githubSettings
-  if (!pat) return { ok: true, login: null, user: null }
-  const result = await verifyPat(pat)
-  if (result.ok === false && result.error === 'invalidPat') return { ok: true, login: null, user: null }
-  return result
+export function isFullName(fullName: unknown): fullName is string {
+  return typeof fullName === 'string' && fullNamePattern.test(fullName)
 }
 
-export async function update(changes: Partial<GitHubSettings>): Promise<void> {
-  const saved = await getCtx().credentials.modifyRecord(credentialKey, async record => {
-    const current = readSettings(record)
-    const {
-      repositoryUrl = current.repositoryUrl,
-      localProjectPath = current.localProjectPath,
-      pat = current.pat,
-    } = changes
-    return { kind: 'grant', payload: { repositoryUrl, localProjectPath, pat } }
+async function requestRepository(path: string, pat: string, failure: RepositoryError, options?: GitHubRequestOptions) {
+  let response: Response
+  try {
+    response = await requestGitHub(path, pat, options)
+  } catch {
+    throw new RepositoryFailure(failure)
+  }
+  if (response.ok) return response
+
+  await response.body?.cancel()
+  if (response.status === 401) throw new RepositoryFailure('invalidPat')
+  if ([403, 404, 429].includes(response.status)) throw new RepositoryFailure('repoAccessDenied')
+  throw new RepositoryFailure(failure)
+}
+
+export async function listRepositories(pat: string) {
+  const repositories: string[] = []
+  let path: string | undefined = '/user/repos?per_page=100&sort=full_name'
+  while (path) {
+    const response = await requestRepository(path, pat, 'repoListFailed')
+    const items: { full_name: unknown }[] = await response.json()
+      .catch(() => { throw new RepositoryFailure('repoListFailed') })
+    if (!Array.isArray(items)) throw new RepositoryFailure('repoListFailed')
+    for (const item of items) {
+      if (isFullName(item?.full_name)) repositories.push(item.full_name)
+    }
+    path = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1]
+  }
+  return repositories
+}
+
+async function parseRepositoryName(response: Response, failure: RepositoryError) {
+  const data = await response.json().catch(() => null)
+  if (!isFullName(data?.full_name)) throw new RepositoryFailure(failure)
+  return data.full_name
+}
+
+export async function createRepository(pat: string, options: { name: string; private: boolean }) {
+  const response = await requestRepository('/user/repos', pat, 'repoCreateFailed', {
+    method: 'POST',
+    body: options,
   })
-  githubSettings = readSettings(saved)
+  return parseRepositoryName(response, 'repoCreateFailed')
 }
 
-export function resetGitHub() {
-  githubSettings = readSettings(undefined)
+export async function getRepository(pat: string, fullName: string) {
+  if (!isFullName(fullName)) throw new RepositoryFailure('repoInvalid')
+  const response = await requestRepository(`/repos/${fullName}`, pat, 'repoDownloadFailed')
+  return parseRepositoryName(response, 'repoDownloadFailed')
+}
+
+export async function cloneRepository(fullName: string, localProjectPath: string, pat: string) {
+  try {
+    const signal = AbortSignal.timeout(10 * 60_000)
+    await gitClone({
+      fs,
+      http: {
+        request: request => gitHttp.request({
+          ...request,
+          signal,
+          fetchOptions: { ...request.fetchOptions, followRedirects: false },
+        }),
+      },
+      dir: localProjectPath,
+      url: `${githubUrl}${fullName}.git`,
+      depth: 1,
+      singleBranch: true,
+      noTags: true,
+      onAuth: () => ({ username: 'x-access-token', password: pat }),
+    })
+  } catch {
+    throw new RepositoryFailure('repoDownloadFailed')
+  }
 }
