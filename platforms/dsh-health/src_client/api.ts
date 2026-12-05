@@ -1,6 +1,6 @@
-import type { AuthorizationRequest, AuthorizationResult } from '../src_host/github-authorization'
+import type { AuthorizationRequest, AuthorizationResult, RepositoryRequest, RepositoryResult } from '../src_host/types'
 
-export type { AuthorizationError, AuthorizationRequest } from '../src_host/github-authorization'
+export type { AuthorizationError, AuthorizationRequest } from '../src_host/types'
 
 async function postJson<TResult>(path: string, payload: unknown): Promise<TResult> {
   const response = await fetch(path, {
@@ -13,5 +13,9 @@ async function postJson<TResult>(path: string, payload: unknown): Promise<TResul
 }
 
 export function reqGithubAuth(payload: AuthorizationRequest): Promise<AuthorizationResult> {
-  return postJson<AuthorizationResult>('api/dsh-health/github', payload)
+  return postJson<AuthorizationResult>('api/dsh-health/github/auth', payload)
+}
+
+export function reqGithubRepository(payload: RepositoryRequest): Promise<RepositoryResult> {
+  return postJson<RepositoryResult>('api/dsh-health/github/repo', payload)
 }

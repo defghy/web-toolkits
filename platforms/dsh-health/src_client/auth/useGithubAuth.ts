@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import type { AuthorizationRequest, GitHubUser } from '../../src_host/github-authorization'
+import type { AuthorizationRequest, GitHubUser } from '../../src_host/types'
 import { reqGithubAuth } from '../api'
 
 let gitUser: GitHubUser | null | undefined

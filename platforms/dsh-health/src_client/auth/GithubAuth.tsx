@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { AuthorizationError, AuthorizationResult } from '../../src_host/github-authorization'
+import type { AuthorizationError, AuthorizationResult } from '../../src_host/types'
+import githubAuthCss from './GithubAuth.css'
+import { GithubRepo } from './GithubRepo'
 import { useGithubAuth } from './useGithubAuth'
 
 const githubErrors: readonly AuthorizationError[] = [
@@ -10,29 +12,13 @@ const githubErrors: readonly AuthorizationError[] = [
   'storageUnavailable',
 ]
 
-const controlStyle = {
-  padding: '6px 14px',
-  border: '1px solid var(--dsw-alias-border-l3)',
-  borderRadius: 8,
-  background: 'var(--dsw-alias-bg-layer-1)',
-  color: 'var(--dsw-alias-label-primary)',
-  font: 'inherit',
-}
-
-const primaryButtonStyle = {
-  ...controlStyle,
-  background: 'var(--dsw-alias-button-primary-fill)',
-  color: 'var(--dsw-alias-label-primary-foreground)',
-}
-
-const linkStyle = { color: 'var(--dsw-alias-brand-primary)', textDecoration: 'underline' }
-
 export function GithubAuth({ t }: { t: (key: string) => string }) {
   const patId = useId()
   const { gitUser, refreshGitUser, authorize, disconnect } = useGithubAuth()
   const [statusLoaded, setStatusLoaded] = useState(false)
   const [statusAttempt, setStatusAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [repoBusy, setRepoBusy] = useState(false)
   const [error, setError] = useState<AuthorizationError | 'connectionError' | ''>('')
   const login = statusLoaded ? gitUser?.login ?? null : undefined
 
@@ -77,13 +63,14 @@ export function GithubAuth({ t }: { t: (key: string) => string }) {
   }
 
   return (
-    <>
+    <div className="auth-panel">
+      <style>{githubAuthCss}</style>
       <h2>{t('githubAuthorization')}</h2>
       {login === undefined && !error && <p role="status">{t('loading')}</p>}
       {login === null && (
         <form onSubmit={handleAuthorize} autoComplete="off">
           <label htmlFor={patId}>{t('pat')}</label>
-          <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <div className="auth-actions">
             <input
               id={patId}
               name="pat"
@@ -91,21 +78,25 @@ export function GithubAuth({ t }: { t: (key: string) => string }) {
               required
               disabled={busy}
               aria-describedby={`${patId}-help`}
-              style={{ ...controlStyle, boxSizing: 'border-box', width: 320, maxWidth: '100%' }}
+              className="auth-control auth-input"
             />
-            <button type="submit" style={primaryButtonStyle} disabled={busy}>
+            <button
+              type="submit"
+              className="auth-control auth-primary"
+              disabled={busy}
+            >
               {t(busy ? 'authorizing' : 'authorize')}
             </button>
           </div>
-          <p id={`${patId}-help`} style={{ color: 'var(--dsw-alias-label-secondary)' }}>
+          <p id={`${patId}-help`} className="auth-help">
             {t('patPermissions')}
           </p>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+          <div className="auth-links">
             <a
               href="https://github.com/settings/personal-access-tokens/new"
               target="_blank"
               rel="noreferrer"
-              style={linkStyle}
+              className="auth-link"
             >
               {t('createFineGrainedPat')}
             </a>
@@ -113,7 +104,7 @@ export function GithubAuth({ t }: { t: (key: string) => string }) {
               href="https://github.com/settings/tokens/new?description=DSH%20Health"
               target="_blank"
               rel="noreferrer"
-              style={linkStyle}
+              className="auth-link"
             >
               {t('createClassicPat')}
             </a>
@@ -125,20 +116,26 @@ export function GithubAuth({ t }: { t: (key: string) => string }) {
           <p>
             {t('authorized')} · <strong>@{login}</strong>
           </p>
-          <button type="button" style={controlStyle} disabled={busy} onClick={() => updateAuthorization(disconnect)}>
+          <button
+            type="button"
+            className="auth-control"
+            disabled={busy || repoBusy}
+            onClick={() => updateAuthorization(disconnect)}
+          >
             {t(busy ? 'disconnecting' : 'disconnect')}
           </button>
+          <GithubRepo key={login} login={login} t={t} authorizationBusy={busy} onBusyChange={setRepoBusy} />
         </div>
       )}
       {error && (
-        <p role="alert" style={{ color: 'var(--dsw-alias-state-error-primary)' }}>
+        <p role="alert" className="auth-error">
           {t(error)}
         </p>
       )}
       {login === undefined && error && (
         <button
           type="button"
-          style={controlStyle}
+          className="auth-control"
           onClick={() => {
             setError('')
             setStatusAttempt(attempt => attempt + 1)
@@ -147,6 +144,6 @@ export function GithubAuth({ t }: { t: (key: string) => string }) {
           {t('retry')}
         </button>
       )}
-    </>
+    </div>
   )
 }
