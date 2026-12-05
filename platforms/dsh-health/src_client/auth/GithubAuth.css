@@ -31,16 +31,14 @@
     color: var(--dsw-alias-label-secondary);
   }
 
-  & > form {
-    .auth-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
+  .auth-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
 
-      .auth-link {
-        color: var(--dsw-alias-brand-primary);
-        text-decoration: underline;
-      }
+    .auth-link {
+      color: var(--dsw-alias-brand-primary);
+      text-decoration: underline;
     }
   }
 

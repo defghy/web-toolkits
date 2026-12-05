@@ -39,16 +39,19 @@ __export(index_exports, {
   inject: () => inject
 });
 module.exports = __toCommonJS(index_exports);
-var import_react4 = require("react");
+var import_react5 = require("react");
 
 // src_client/HealthPanel.tsx
-var import_react3 = __toESM(require("react"), 1);
+var import_react4 = __toESM(require("react"), 1);
 
 // src_client/auth/GithubAuth.tsx
-var import_react2 = __toESM(require("react"), 1);
+var import_react3 = __toESM(require("react"), 1);
 
-// src_client/auth/useGithubAuth.ts
-var import_react = require("react");
+// src_client/auth/GithubAuth.css
+var GithubAuth_default = ".auth-panel {\n  .auth-control {\n    padding: 6px 14px;\n    border: 1px solid var(--dsw-alias-border-l3);\n    border-radius: 8px;\n    background: var(--dsw-alias-bg-layer-1);\n    color: var(--dsw-alias-label-primary);\n    font: inherit;\n  }\n\n  .auth-actions {\n    display: flex;\n    flex-wrap: wrap;\n    align-items: center;\n    gap: 8px;\n    margin-top: 8px;\n\n    .auth-input {\n      box-sizing: border-box;\n      width: 320px;\n      max-width: 100%;\n    }\n\n    .auth-primary {\n      background: var(--dsw-alias-button-primary-fill);\n      color: var(--dsw-alias-label-primary-foreground);\n    }\n  }\n\n  .auth-help {\n    color: var(--dsw-alias-label-secondary);\n  }\n\n  .auth-links {\n    display: flex;\n    flex-wrap: wrap;\n    gap: 16px;\n\n    .auth-link {\n      color: var(--dsw-alias-brand-primary);\n      text-decoration: underline;\n    }\n  }\n\n  .auth-error {\n    color: var(--dsw-alias-state-error-primary);\n  }\n\n  .repo-panel {\n    margin-top: 24px;\n    padding-top: 12px;\n    border-top: 1px solid var(--dsw-alias-border-l3);\n\n    .auth-control:disabled {\n      opacity: 0.55;\n    }\n\n    .repo-details {\n      display: grid;\n      gap: 8px;\n\n      dd {\n        margin-inline-start: 0;\n        overflow-wrap: anywhere;\n      }\n    }\n\n    .repo-progress {\n      display: flex;\n      flex-wrap: wrap;\n      align-items: center;\n      gap: 8px;\n      margin-top: 12px;\n\n      progress {\n        accent-color: var(--dsw-alias-brand-primary);\n      }\n    }\n  }\n}\n";
+
+// src_client/auth/GithubRepo.tsx
+var import_react = __toESM(require("react"), 1);
 
 // src_client/api.ts
 async function postJson(path, payload) {
@@ -61,10 +64,133 @@ async function postJson(path, payload) {
   return response.json();
 }
 function reqGithubAuth(payload) {
-  return postJson("api/dsh-health/github", payload);
+  return postJson("api/dsh-health/github/auth", payload);
+}
+function reqGithubRepository(payload) {
+  return postJson("api/dsh-health/github/repo", payload);
+}
+
+// src_client/auth/GithubRepo.tsx
+function GithubRepo({ login, t, authorizationBusy, onBusyChange }) {
+  const repoId = (0, import_react.useId)();
+  const confirmation = (0, import_react.useRef)(null);
+  const [repository, setRepository] = (0, import_react.useState)();
+  const [statusError, setStatusError] = (0, import_react.useState)();
+  const [statusAttempt, setStatusAttempt] = (0, import_react.useState)(0);
+  const [reconfiguring, setReconfiguring] = (0, import_react.useState)(false);
+  const selecting = repository === null || reconfiguring;
+  const [repositories, setRepositories] = (0, import_react.useState)();
+  const [listError, setListError] = (0, import_react.useState)();
+  const [listAttempt, setListAttempt] = (0, import_react.useState)(0);
+  const [selected, setSelected] = (0, import_react.useState)("");
+  const [createStep, setCreateStep] = (0, import_react.useState)(0);
+  const [operation, setOperation] = (0, import_react.useState)();
+  const [operationError, setOperationError] = (0, import_react.useState)();
+  const loadingList = !repositories && !listError;
+  const busy = authorizationBusy || !!operation;
+  (0, import_react.useEffect)(() => {
+    let active = true;
+    reqGithubRepository({ action: "status" }).then((result) => {
+      if (!active) return;
+      if (result.ok === false) setStatusError(result.error);
+      else if (result.action === "status") setRepository(result.repository);
+      else setStatusError("connectionError");
+    }).catch(() => {
+      if (active) setStatusError("connectionError");
+    });
+    return () => {
+      active = false;
+    };
+  }, [statusAttempt]);
+  (0, import_react.useEffect)(() => {
+    if (!selecting) return;
+    let active = true;
+    reqGithubRepository({ action: "list" }).then((result) => {
+      if (!active) return;
+      if (result.ok === false) setListError(result.error);
+      else if (result.action === "list") setRepositories(result.repositories);
+      else setListError("connectionError");
+    }).catch(() => {
+      if (active) setListError("connectionError");
+    });
+    return () => {
+      active = false;
+    };
+  }, [selecting, listAttempt]);
+  (0, import_react.useEffect)(() => {
+    if (createStep) confirmation.current?.focus();
+  }, [createStep]);
+  async function saveRepository(action) {
+    setOperationError(void 0);
+    setCreateStep(0);
+    setOperation(action === "create" ? "repoCreating" : "repoDownloading");
+    onBusyChange(true);
+    try {
+      const result = await reqGithubRepository(action === "create" ? { action } : { action, fullName: selected });
+      if (result.ok === false) {
+        const { createdFullName } = result;
+        if (createdFullName) {
+          setRepositories((items) => [.../* @__PURE__ */ new Set([createdFullName, ...items ?? []])]);
+          setSelected(createdFullName);
+          setListError(void 0);
+        }
+        setOperationError(action === "create" && result.error === "repoAccessDenied" ? "repoCreateAccessDenied" : result.error);
+        return;
+      }
+      if (result.action !== "create" && result.action !== "download") throw new Error("Unexpected GitHub response");
+      setRepository(result.repository);
+      setReconfiguring(false);
+      setSelected("");
+    } catch {
+      setOperationError("connectionError");
+    } finally {
+      setOperation(void 0);
+      onBusyChange(false);
+    }
+  }
+  function refreshList() {
+    setRepositories(void 0);
+    setListError(void 0);
+    setListAttempt((attempt) => attempt + 1);
+  }
+  function renderOperationError() {
+    if (!operationError) return null;
+    if (operationError !== "repoCreateAccessDenied") {
+      return /* @__PURE__ */ import_react.default.createElement("p", { className: "auth-error", role: "alert" }, t(operationError));
+    }
+    return /* @__PURE__ */ import_react.default.createElement("div", { role: "alert" }, /* @__PURE__ */ import_react.default.createElement("p", { className: "auth-error" }, t(operationError)), /* @__PURE__ */ import_react.default.createElement("div", { className: "auth-links" }, /* @__PURE__ */ import_react.default.createElement("a", { href: "https://github.com/settings/personal-access-tokens", target: "_blank", rel: "noreferrer", className: "auth-link" }, t("manageFineGrainedPat")), /* @__PURE__ */ import_react.default.createElement("a", { href: "https://github.com/settings/tokens", target: "_blank", rel: "noreferrer", className: "auth-link" }, t("manageClassicPat"))));
+  }
+  function renderSelectionControls() {
+    if (createStep !== 0) {
+      return /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("p", { ref: confirmation, tabIndex: -1 }, /* @__PURE__ */ import_react.default.createElement("strong", null, login, "/health"), " \xB7 ", t(createStep === 1 ? "repoConfirmPrivate" : "repoConfirmDownload")), /* @__PURE__ */ import_react.default.createElement("div", { className: "auth-actions" }, /* @__PURE__ */ import_react.default.createElement("button", { key: createStep, type: "button", className: "auth-control auth-primary", disabled: busy, onClick: () => {
+        if (createStep === 1) setCreateStep(2);
+        else void saveRepository("create");
+      } }, t(createStep === 1 ? "repoContinue" : "repoCreateAndDownload")), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", onClick: () => setCreateStep(0) }, t("repoCancel"))));
+    }
+    return /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, loadingList && /* @__PURE__ */ import_react.default.createElement("p", { role: "status" }, t("repoListLoading")), listError && /* @__PURE__ */ import_react.default.createElement("div", { className: "auth-actions" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "auth-error", role: "alert" }, t(listError)), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", disabled: busy, onClick: refreshList }, t("retry"))), repositories?.length === 0 && /* @__PURE__ */ import_react.default.createElement("p", null, t("repoListEmpty")), !!repositories?.length && /* @__PURE__ */ import_react.default.createElement("label", { htmlFor: repoId }, t("repoSelect")), /* @__PURE__ */ import_react.default.createElement("div", { className: "auth-actions" }, !!repositories?.length && /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("select", { id: repoId, className: "auth-control auth-input", value: selected, disabled: busy, onChange: (event) => {
+      setSelected(event.target.value);
+      setOperationError(void 0);
+    } }, /* @__PURE__ */ import_react.default.createElement("option", { value: "", disabled: true }, t("repoSelectPlaceholder")), repositories.map((fullName) => /* @__PURE__ */ import_react.default.createElement("option", { key: fullName, value: fullName }, fullName))), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control auth-primary", disabled: !selected || busy, onClick: () => saveRepository("download") }, t("repoDownload"))), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", disabled: loadingList || busy, onClick: () => {
+      setOperationError(void 0);
+      setCreateStep(1);
+    } }, t("repoCreate")), reconfiguring && /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", disabled: busy, onClick: () => {
+      setReconfiguring(false);
+      setSelected("");
+      setOperationError(void 0);
+    } }, t("repoCancel"))));
+  }
+  return /* @__PURE__ */ import_react.default.createElement("section", { className: "repo-panel" }, /* @__PURE__ */ import_react.default.createElement("h3", null, t("githubRepository")), repository === void 0 && (statusError ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("p", { className: "auth-error", role: "alert" }, t(statusError)), /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", disabled: busy, onClick: () => {
+    setStatusError(void 0);
+    setStatusAttempt((attempt) => attempt + 1);
+  } }, t("retry"))) : /* @__PURE__ */ import_react.default.createElement("p", { role: "status" }, t("repoStatusLoading"))), repository && /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("dl", { className: "repo-details" }, /* @__PURE__ */ import_react.default.createElement("div", null, /* @__PURE__ */ import_react.default.createElement("dt", null, t("repoName")), /* @__PURE__ */ import_react.default.createElement("dd", null, /* @__PURE__ */ import_react.default.createElement("strong", null, repository.fullName))), /* @__PURE__ */ import_react.default.createElement("div", null, /* @__PURE__ */ import_react.default.createElement("dt", null, t("repoLocalPath")), /* @__PURE__ */ import_react.default.createElement("dd", null, /* @__PURE__ */ import_react.default.createElement("code", null, repository.localProjectPath)))), !selecting && /* @__PURE__ */ import_react.default.createElement("button", { type: "button", className: "auth-control", onClick: () => {
+    setRepositories(void 0);
+    setListError(void 0);
+    setReconfiguring(true);
+  } }, t("repoReconfigure"))), selecting && /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("p", { className: "auth-help" }, t("repoReplaceNotice")), renderSelectionControls(), operation && /* @__PURE__ */ import_react.default.createElement("div", { className: "repo-progress", role: "status" }, /* @__PURE__ */ import_react.default.createElement("span", null, t(operation)), /* @__PURE__ */ import_react.default.createElement("progress", { "aria-label": t(operation) })), renderOperationError()));
 }
 
 // src_client/auth/useGithubAuth.ts
+var import_react2 = require("react");
 var gitUser;
 var userRevision = 0;
 var listeners = /* @__PURE__ */ new Set();
@@ -100,7 +226,7 @@ function disconnect() {
 }
 function useGithubAuth() {
   return {
-    gitUser: (0, import_react.useSyncExternalStore)(subscribe, getGitUser),
+    gitUser: (0, import_react2.useSyncExternalStore)(subscribe, getGitUser),
     refreshGitUser,
     authorize,
     disconnect
@@ -114,29 +240,16 @@ var githubErrors = [
   "githubUnavailable",
   "storageUnavailable"
 ];
-var controlStyle = {
-  padding: "6px 14px",
-  border: "1px solid var(--dsw-alias-border-l3)",
-  borderRadius: 8,
-  background: "var(--dsw-alias-bg-layer-1)",
-  color: "var(--dsw-alias-label-primary)",
-  font: "inherit"
-};
-var primaryButtonStyle = {
-  ...controlStyle,
-  background: "var(--dsw-alias-button-primary-fill)",
-  color: "var(--dsw-alias-label-primary-foreground)"
-};
-var linkStyle = { color: "var(--dsw-alias-brand-primary)", textDecoration: "underline" };
 function GithubAuth({ t }) {
-  const patId = (0, import_react2.useId)();
+  const patId = (0, import_react3.useId)();
   const { gitUser: gitUser2, refreshGitUser: refreshGitUser2, authorize: authorize2, disconnect: disconnect2 } = useGithubAuth();
-  const [statusLoaded, setStatusLoaded] = (0, import_react2.useState)(false);
-  const [statusAttempt, setStatusAttempt] = (0, import_react2.useState)(0);
-  const [busy, setBusy] = (0, import_react2.useState)(false);
-  const [error, setError] = (0, import_react2.useState)("");
+  const [statusLoaded, setStatusLoaded] = (0, import_react3.useState)(false);
+  const [statusAttempt, setStatusAttempt] = (0, import_react3.useState)(0);
+  const [busy, setBusy] = (0, import_react3.useState)(false);
+  const [repoBusy, setRepoBusy] = (0, import_react3.useState)(false);
+  const [error, setError] = (0, import_react3.useState)("");
   const login = statusLoaded ? gitUser2?.login ?? null : void 0;
-  (0, import_react2.useEffect)(() => {
+  (0, import_react3.useEffect)(() => {
     let active = true;
     refreshGitUser2().then((result) => {
       if (!active) return;
@@ -171,7 +284,7 @@ function GithubAuth({ t }) {
     await updateAuthorization(() => authorize2(input.value));
     input.value = "";
   }
-  return /* @__PURE__ */ import_react2.default.createElement(import_react2.default.Fragment, null, /* @__PURE__ */ import_react2.default.createElement("h2", null, t("githubAuthorization")), login === void 0 && !error && /* @__PURE__ */ import_react2.default.createElement("p", { role: "status" }, t("loading")), login === null && /* @__PURE__ */ import_react2.default.createElement("form", { onSubmit: handleAuthorize, autoComplete: "off" }, /* @__PURE__ */ import_react2.default.createElement("label", { htmlFor: patId }, t("pat")), /* @__PURE__ */ import_react2.default.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" } }, /* @__PURE__ */ import_react2.default.createElement(
+  return /* @__PURE__ */ import_react3.default.createElement("div", { className: "auth-panel" }, /* @__PURE__ */ import_react3.default.createElement("style", null, GithubAuth_default), /* @__PURE__ */ import_react3.default.createElement("h2", null, t("githubAuthorization")), login === void 0 && !error && /* @__PURE__ */ import_react3.default.createElement("p", { role: "status" }, t("loading")), login === null && /* @__PURE__ */ import_react3.default.createElement("form", { onSubmit: handleAuthorize, autoComplete: "off" }, /* @__PURE__ */ import_react3.default.createElement("label", { htmlFor: patId }, t("pat")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "auth-actions" }, /* @__PURE__ */ import_react3.default.createElement(
     "input",
     {
       id: patId,
@@ -180,31 +293,48 @@ function GithubAuth({ t }) {
       required: true,
       disabled: busy,
       "aria-describedby": `${patId}-help`,
-      style: { ...controlStyle, boxSizing: "border-box", width: 320, maxWidth: "100%" }
+      className: "auth-control auth-input"
     }
-  ), /* @__PURE__ */ import_react2.default.createElement("button", { type: "submit", style: primaryButtonStyle, disabled: busy }, t(busy ? "authorizing" : "authorize"))), /* @__PURE__ */ import_react2.default.createElement("p", { id: `${patId}-help`, style: { color: "var(--dsw-alias-label-secondary)" } }, t("patPermissions")), /* @__PURE__ */ import_react2.default.createElement("div", { style: { display: "flex", gap: 16, flexWrap: "wrap" } }, /* @__PURE__ */ import_react2.default.createElement(
+  ), /* @__PURE__ */ import_react3.default.createElement(
+    "button",
+    {
+      type: "submit",
+      className: "auth-control auth-primary",
+      disabled: busy
+    },
+    t(busy ? "authorizing" : "authorize")
+  )), /* @__PURE__ */ import_react3.default.createElement("p", { id: `${patId}-help`, className: "auth-help" }, t("patPermissions")), /* @__PURE__ */ import_react3.default.createElement("div", { className: "auth-links" }, /* @__PURE__ */ import_react3.default.createElement(
     "a",
     {
       href: "https://github.com/settings/personal-access-tokens/new",
       target: "_blank",
       rel: "noreferrer",
-      style: linkStyle
+      className: "auth-link"
     },
     t("createFineGrainedPat")
-  ), /* @__PURE__ */ import_react2.default.createElement(
+  ), /* @__PURE__ */ import_react3.default.createElement(
     "a",
     {
       href: "https://github.com/settings/tokens/new?description=DSH%20Health",
       target: "_blank",
       rel: "noreferrer",
-      style: linkStyle
+      className: "auth-link"
     },
     t("createClassicPat")
-  ))), login && /* @__PURE__ */ import_react2.default.createElement("div", null, /* @__PURE__ */ import_react2.default.createElement("p", null, t("authorized"), " \xB7 ", /* @__PURE__ */ import_react2.default.createElement("strong", null, "@", login)), /* @__PURE__ */ import_react2.default.createElement("button", { type: "button", style: controlStyle, disabled: busy, onClick: () => updateAuthorization(disconnect2) }, t(busy ? "disconnecting" : "disconnect"))), error && /* @__PURE__ */ import_react2.default.createElement("p", { role: "alert", style: { color: "var(--dsw-alias-state-error-primary)" } }, t(error)), login === void 0 && error && /* @__PURE__ */ import_react2.default.createElement(
+  ))), login && /* @__PURE__ */ import_react3.default.createElement("div", null, /* @__PURE__ */ import_react3.default.createElement("p", null, t("authorized"), " \xB7 ", /* @__PURE__ */ import_react3.default.createElement("strong", null, "@", login)), /* @__PURE__ */ import_react3.default.createElement(
     "button",
     {
       type: "button",
-      style: controlStyle,
+      className: "auth-control",
+      disabled: busy || repoBusy,
+      onClick: () => updateAuthorization(disconnect2)
+    },
+    t(busy ? "disconnecting" : "disconnect")
+  ), /* @__PURE__ */ import_react3.default.createElement(GithubRepo, { key: login, login, t, authorizationBusy: busy, onBusyChange: setRepoBusy })), error && /* @__PURE__ */ import_react3.default.createElement("p", { role: "alert", className: "auth-error" }, t(error)), login === void 0 && error && /* @__PURE__ */ import_react3.default.createElement(
+    "button",
+    {
+      type: "button",
+      className: "auth-control",
       onClick: () => {
         setError("");
         setStatusAttempt((attempt) => attempt + 1);
@@ -216,14 +346,14 @@ function GithubAuth({ t }) {
 
 // src_client/HealthPanel.tsx
 function HealthPanel({ t }) {
-  return /* @__PURE__ */ import_react3.default.createElement("section", { style: { padding: "var(--dsh-frame-top-clearance, 24px) 24px 24px" } }, /* @__PURE__ */ import_react3.default.createElement(GithubAuth, { t }));
+  return /* @__PURE__ */ import_react4.default.createElement("section", { style: { padding: "var(--dsh-frame-top-clearance, 24px) 24px 24px" } }, /* @__PURE__ */ import_react4.default.createElement(GithubAuth, { t }));
 }
 
 // src_client/index.ts
 var panelId = "dsh-health";
 var locale = "health";
 function HealthIcon({ size = 16 }) {
-  return (0, import_react4.createElement)(
+  return (0, import_react5.createElement)(
     "svg",
     {
       viewBox: "0 0 24 24",
@@ -235,7 +365,7 @@ function HealthIcon({ size = 16 }) {
       strokeLinejoin: "round",
       "aria-hidden": true
     },
-    (0, import_react4.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" })
+    (0, import_react5.createElement)("path", { d: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" })
   );
 }
 var inject = ["slots", "locale"];
@@ -255,12 +385,41 @@ function apply(ctx) {
         retry: "\u91CD\u8BD5",
         createFineGrainedPat: "\u521B\u5EFA\u7EC6\u7C92\u5EA6 PAT",
         createClassicPat: "\u521B\u5EFA\u7ECF\u5178 PAT",
+        manageFineGrainedPat: "\u914D\u7F6E\u7EC6\u7C92\u5EA6 PAT",
+        manageClassicPat: "\u914D\u7F6E\u7ECF\u5178 PAT",
         patPermissions: "\u9A8C\u8BC1\u8D26\u53F7\u65E0\u9700\u7ED9 PAT \u6DFB\u52A0\u6743\u9650\u3002\u6388\u6743\u6210\u529F\u540E\uFF0CPAT \u4F1A\u4FDD\u5B58\u5728\u672C\u673A\u3002",
         invalidPat: "PAT \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u68C0\u67E5\u540E\u91CD\u65B0\u8F93\u5165\u3002",
         githubDenied: "GitHub \u62D2\u7EDD\u4E86\u8BF7\u6C42\u6216\u89E6\u53D1\u9650\u6D41\uFF0C\u8BF7\u68C0\u67E5\u4EE4\u724C\u8BBE\u7F6E\u6216\u7A0D\u540E\u91CD\u8BD5\u3002",
         githubUnavailable: "\u65E0\u6CD5\u9A8C\u8BC1 GitHub \u8D26\u53F7\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002",
         storageUnavailable: "\u65E0\u6CD5\u8BFB\u53D6\u6216\u4FDD\u5B58\u672C\u5730 GitHub \u51ED\u636E\uFF0C\u8BF7\u91CD\u8BD5\u3002",
-        connectionError: "\u65E0\u6CD5\u8FDE\u63A5\u5230 DSH Host\uFF0C\u8BF7\u91CD\u8BD5\u3002"
+        connectionError: "\u65E0\u6CD5\u8FDE\u63A5\u5230 DSH Host\uFF0C\u8BF7\u91CD\u8BD5\u3002",
+        githubRepository: "GitHub \u4ED3\u5E93",
+        repoName: "\u4ED3\u5E93\u540D\u79F0",
+        repoLocalPath: "\u672C\u5730\u8DEF\u5F84",
+        repoStatusLoading: "\u6B63\u5728\u8BFB\u53D6\u4ED3\u5E93\u8BBE\u7F6E\u2026",
+        repoReconfigure: "\u91CD\u65B0\u8BBE\u7F6E\u4ED3\u5E93",
+        repoReplaceNotice: "\u4E0B\u8F7D\u4F1A\u66FF\u6362 DSH \u6570\u636E\u76EE\u5F55\u4E0B\u6574\u4E2A health_repo\uFF0C\u65E7\u526F\u672C\u91CC\u5C1A\u672A\u63A8\u9001\u7684\u6539\u52A8\u4F1A\u88AB\u6E05\u9664\u3002",
+        repoListLoading: "\u6B63\u5728\u52A0\u8F7D\u53EF\u8BBF\u95EE\u7684\u4ED3\u5E93\u2026",
+        repoListEmpty: "\u6B64 PAT \u4E0B\u6CA1\u6709\u53EF\u7528\u7684\u4ED3\u5E93\uFF0C\u4F60\u53EF\u4EE5\u65B0\u5EFA\u4E00\u4E2A\u79C1\u6709\u4ED3\u5E93\u3002",
+        repoSelect: "\u5DF2\u6709\u4ED3\u5E93",
+        repoSelectPlaceholder: "\u8BF7\u9009\u62E9\u4ED3\u5E93",
+        repoDownload: "\u4E0B\u8F7D",
+        repoCreate: "\u65B0\u5EFA\u4ED3\u5E93",
+        repoConfirmPrivate: "\u5C06\u5728\u5F53\u524D GitHub \u8D26\u53F7\u4E0B\u521B\u5EFA\u8FD9\u4E2A\u79C1\u6709\u4ED3\u5E93\u3002\u521B\u5EFA\u9700\u8981 PAT \u7684\u4ED3\u5E93\u7BA1\u7406\u6743\u9650\u3002",
+        repoConfirmDownload: "\u521B\u5EFA\u540E\u5C06\u81EA\u52A8\u4E0B\u8F7D\u5230\u672C\u673A\uFF0C\u5E76\u5C06\u5B83\u8BBE\u4E3A Health \u4ED3\u5E93\u3002",
+        repoContinue: "\u786E\u8BA4\uFF0C\u7EE7\u7EED",
+        repoCreateAndDownload: "\u786E\u8BA4\u521B\u5EFA\u5E76\u4E0B\u8F7D",
+        repoCancel: "\u53D6\u6D88",
+        repoCreating: "\u6B63\u5728\u521B\u5EFA\u5E76\u4E0B\u8F7D\u79C1\u6709\u4ED3\u5E93\u2026",
+        repoDownloading: "\u6B63\u5728\u4E0B\u8F7D\u4ED3\u5E93\u2026",
+        repoBusy: "\u6B63\u5728\u5904\u7406\u53E6\u4E00\u4E2A\u4ED3\u5E93\u64CD\u4F5C\uFF0C\u8BF7\u7A0D\u5019\u518D\u8BD5\u3002",
+        repoListFailed: "\u65E0\u6CD5\u8BFB\u53D6\u4ED3\u5E93\u5217\u8868\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u540E\u91CD\u8BD5\u3002",
+        repoCreateFailed: "\u65E0\u6CD5\u521B\u5EFA health\u3002\u82E5\u5DF2\u6709\u540C\u540D\u4ED3\u5E93\uFF0C\u8BF7\u4ECE\u5217\u8868\u4E2D\u9009\u62E9\u5B83\u3002\u4E5F\u53EF\u4EE5\u68C0\u67E5 PAT \u7684\u521B\u5EFA\u6743\u9650\u540E\u91CD\u8BD5\u3002",
+        repoCreateAccessDenied: "GitHub \u62D2\u7EDD\u4E86\u521B\u5EFA\u8BF7\u6C42\u3002\u7EC6\u7C92\u5EA6 PAT \u9700\u8981\u5C06 Repository creation \u6216 Administration \u8BBE\u4E3A Read and write\u3002\u7ECF\u5178 PAT \u9700\u8981\u52FE\u9009 repo\u3002\u82E5\u9047\u5230\u9650\u6D41\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002",
+        repoDownloadFailed: "\u4E0B\u8F7D\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u548C PAT \u5BF9\u8BE5\u4ED3\u5E93\u7684\u8BFB\u53D6\u6743\u9650\u540E\u91CD\u8BD5\u3002",
+        repoAccessDenied: "GitHub \u62D2\u7EDD\u4E86\u4ED3\u5E93\u8BF7\u6C42\u6216\u89E6\u53D1\u9650\u6D41\uFF0C\u8BF7\u68C0\u67E5 PAT \u7684\u4ED3\u5E93\u8BBF\u95EE\u6743\u9650\uFF0C\u6216\u7A0D\u540E\u91CD\u8BD5\u3002",
+        repoInvalid: "\u4ED3\u5E93\u540D\u79F0\u65E0\u6548\uFF0C\u6216\u5F53\u524D\u7CFB\u7EDF\u4E0D\u652F\u6301\u5C06\u5B83\u7528\u4F5C\u6587\u4EF6\u5939\u540D\u3002",
+        repoLocalError: "\u65E0\u6CD5\u66F4\u65B0\u672C\u5730\u4ED3\u5E93\u76EE\u5F55\uFF0C\u8BF7\u68C0\u67E5 DSH \u6570\u636E\u76EE\u5F55\u7684\u6743\u9650\u548C\u78C1\u76D8\u7A7A\u95F4\u540E\u91CD\u8BD5\u3002"
       },
       en: {
         panel: "Health",
@@ -275,12 +434,41 @@ function apply(ctx) {
         retry: "Retry",
         createFineGrainedPat: "Create a fine-grained PAT",
         createClassicPat: "Create a classic PAT",
+        manageFineGrainedPat: "Configure fine-grained PAT",
+        manageClassicPat: "Configure classic PAT",
         patPermissions: "Account verification requires no additional token permissions. Your PAT is saved locally after authorization.",
         invalidPat: "The PAT is invalid or expired. Check it and try again.",
         githubDenied: "GitHub denied or rate-limited the request. Check the token settings or try again later.",
         githubUnavailable: "Could not verify the GitHub account. Check your connection and try again.",
         storageUnavailable: "Could not read or save local GitHub credentials. Try again.",
-        connectionError: "Could not connect to the DSH Host. Try again."
+        connectionError: "Could not connect to the DSH Host. Try again.",
+        githubRepository: "GitHub repository",
+        repoName: "Repository name",
+        repoLocalPath: "Local path",
+        repoStatusLoading: "Checking repository settings\u2026",
+        repoReconfigure: "Change repository",
+        repoReplaceNotice: "Downloading replaces the entire health_repo folder in the DSH data directory. Unpushed changes in the old copy will be removed.",
+        repoListLoading: "Loading accessible repositories\u2026",
+        repoListEmpty: "No repositories are available to this PAT. You can create a private repository.",
+        repoSelect: "Existing repository",
+        repoSelectPlaceholder: "Select a repository",
+        repoDownload: "Download",
+        repoCreate: "New repository",
+        repoConfirmPrivate: "This private repository will be created under your GitHub account. Your PAT needs repository administration permission.",
+        repoConfirmDownload: "After creation, Health will download this repository and select it for this device.",
+        repoContinue: "Confirm and continue",
+        repoCreateAndDownload: "Confirm creation and download",
+        repoCancel: "Cancel",
+        repoCreating: "Creating and downloading the private repository\u2026",
+        repoDownloading: "Downloading repository\u2026",
+        repoBusy: "Another repository operation is in progress. Try again shortly.",
+        repoListFailed: "Could not load repositories. Check your connection and try again.",
+        repoCreateFailed: "Could not create health. If the repository already exists, select it from the list. You can also check your PAT permissions and try again.",
+        repoCreateAccessDenied: "GitHub denied the create request. For a fine-grained PAT, set Repository creation or Administration to Read and write. For a classic PAT, enable the repo scope. If you hit a rate limit, try again later.",
+        repoDownloadFailed: "Download failed. Check your connection and ensure your PAT can read this repository.",
+        repoAccessDenied: "GitHub denied or rate-limited the request. Check your PAT repository access or try again later.",
+        repoInvalid: "This repository name is invalid or cannot be used as a folder name on this system.",
+        repoLocalError: "Could not update the local repository folder. Check access to the DSH data directory and available disk space."
       }
     }),
     "health: dictionaries"
